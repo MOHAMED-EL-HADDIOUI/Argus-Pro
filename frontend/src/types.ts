@@ -1,0 +1,112 @@
+// Types mirroring argus.api.schemas — kept in sync by hand (the surface is small).
+
+export type ClaimStatus = "pending" | "verified" | "rejected" | "escalated";
+export type ClaimType = "earthquake" | "flood" | "fire" | "storm" | "other";
+export type Tab = "feed" | "queue" | "agents";
+export type ConnState = "live" | "polling" | "offline";
+
+export interface PlanItem {
+  action?: string;
+  asset?: string;
+  eta_minutes?: number;
+  priority?: number;
+  rationale?: string;
+  [key: string]: unknown;
+}
+
+export interface CriticFlag {
+  kind?: string;
+  detail?: string;
+  penalty?: number;
+  [key: string]: unknown;
+}
+
+/** Shape of ClaimOut / claim_update frames from /stream/claims. */
+export interface Claim {
+  claim_id: string;
+  claim_type: ClaimType;
+  status: ClaimStatus;
+  lat: number;
+  lon: number;
+  geohash: string;
+  first_seen: string;
+  last_updated: string;
+  verification_score: number;
+  modalities: string[];
+  summary: string;
+  severity: number;
+  n_observations: number;
+  critic_flags: CriticFlag[];
+  plan: PlanItem[];
+}
+
+export interface Observation {
+  observation_id?: string;
+  agent_id: string;
+  modality: string;
+  claim_type: ClaimType;
+  confidence: number;
+  specificity?: string;
+  severity?: number;
+  summary: string;
+  ts: string;
+  extras?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface TraceSpan {
+  agent_id: string;
+  stage: string;
+  detail: string;
+  ts: string;
+}
+
+export interface HumanReview {
+  reviewer: string;
+  decision: string;
+  note?: string;
+  ts?: string;
+  [key: string]: unknown;
+}
+
+/** Shape of ClaimDetailOut from GET /claims/{id}. */
+export interface ClaimDetail extends Claim {
+  observations: Observation[];
+  human_review: HumanReview | null;
+  simulation: Record<string, unknown> | null;
+  alerts_sent: string[];
+  verified_at: string | null;
+  traces: TraceSpan[];
+}
+
+export interface TrustScore {
+  agent_id: string;
+  claim_type: string;
+  weight: number;
+  updates: number;
+  last_outcome?: string | null;
+}
+
+export interface Health {
+  status: string;
+  service: string;
+  version: string;
+  claims: Record<string, number>;
+  connectors: number;
+  agents: string[];
+}
+
+export const TYPE_ICON: Record<ClaimType, string> = {
+  earthquake: "💥",
+  flood: "🌊",
+  fire: "🔥",
+  storm: "🌪️",
+  other: "📍",
+};
+
+export const STATUS_COLOR: Record<ClaimStatus, string> = {
+  verified: "#22c55e",
+  pending: "#eab308",
+  escalated: "#f97316",
+  rejected: "#64748b",
+};

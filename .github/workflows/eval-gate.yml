@@ -1,0 +1,33 @@
+# The eval gate: replay the Al Haouz 2023 dataset through the current code and
+# FAIL the build if precision/recall regress below thresholds.json.
+#
+# Needs network (real USGS FDSN fetch) so it is a separate workflow from CI,
+# run on demand and weekly rather than on every push.
+
+name: eval-gate
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * 1" # weekly, Monday
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .[dev]
+      - name: Build dataset (real USGS seismicity + labelled synthetic corroboration)
+        run: python -m eval.datasets.build_al_haouz
+      - name: Backtest gate
+        run: python -m eval.backtest_runner al_haouz_2023 --strict
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: data/eval/

@@ -1,0 +1,17 @@
+{
+  "event": "2023 Al Haouz earthquake, Morocco",
+  "documentation": "README.md",
+  "ground_truth_source": "USGS FDSN event archive (public domain)",
+  "events": [
+    {
+      "event_id": "7000kufc",
+      "claim_type": "earthquake",
+      "lat": 31.058,
+      "lon": -8.3847,
+      "time": "2023-09-08T22:11:01.405000+00:00",
+      "magnitude": 6.8,
+      "name": "Al Haouz, Morocco",
+      "source": "usgs"
+    }
+  ]
+}

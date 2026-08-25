@@ -1,0 +1,70 @@
+"""Claim endpoints: list, detail with evidence trail, human review."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
+from argus.api.deps import get_pipeline, require_token
+from argus.api.schemas import ClaimDetailOut, ClaimOut, ReviewRequest
+from argus.pipeline import Pipeline
+
+router = APIRouter(prefix="/claims", tags=["claims"])
+
+
+def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
+    if not bbox:
+        return None
+    try:
+        lat_min, lat_max, lon_min, lon_max = (float(x) for x in bbox.split(","))
+    except ValueError:
+        raise HTTPException(400, "bbox must be lat_min,lat_max,lon_min,lon_max") from None
+    return lat_min, lat_max, lon_min, lon_max
+
+
+@router.get("")
+async def list_claims(
+    request: Request,
+    status: str | None = Query(None, pattern="^(pending|verified|rejected|escalated)$"),
+    claim_type: str | None = Query(None, pattern="^(earthquake|flood|fire|storm|other)$"),
+    bbox: str | None = Query(None, description="lat_min,lat_max,lon_min,lon_max"),
+    since: datetime | None = None,
+    limit: int = Query(200, ge=1, le=1000),
+    pipeline: Pipeline = Depends(get_pipeline),
+) -> dict:
+    claims = await pipeline.repo.list_claims(
+        status=status, claim_type=claim_type, bbox=_parse_bbox(bbox), since=since, limit=limit
+    )
+    return {"count": len(claims), "claims": [ClaimOut.from_claim(c).model_dump() for c in claims]}
+
+
+@router.get("/{claim_id}")
+async def claim_detail(claim_id: str, pipeline: Pipeline = Depends(get_pipeline)) -> ClaimDetailOut:
+    claim = await pipeline.repo.get_claim(claim_id)
+    if claim is None:
+        raise HTTPException(404, "claim not found")
+    traces = await pipeline.repo.traces_for_claim(claim_id)
+    detail = ClaimDetailOut.from_claim(claim).model_dump()
+    detail.update(
+        observations=[r.model_dump(mode="json") for r in claim.supporting_observations],
+        human_review=claim.human_review.model_dump(mode="json") if claim.human_review else None,
+        simulation=claim.simulation,
+        alerts_sent=claim.alerts_sent,
+        verified_at=claim.verified_at.isoformat() if claim.verified_at else None,
+        traces=[
+            {"agent_id": t.agent_id, "stage": t.stage, "detail": t.detail, "ts": t.ts.isoformat()}
+            for t in traces
+        ],
+    )
+    return ClaimDetailOut(**detail)
+
+
+@router.post("/{claim_id}/review", dependencies=[Depends(require_token)])
+async def review_claim(
+    claim_id: str, body: ReviewRequest, pipeline: Pipeline = Depends(get_pipeline)
+) -> dict:
+    claim = await pipeline.mesh.submit_review(claim_id, body.reviewer, body.decision, body.note)
+    if claim is None:
+        raise HTTPException(404, "claim not found or invalid decision (confirm|reject)")
+    return {"ok": True, "claim_id": claim.claim_id, "status": claim.status.value}

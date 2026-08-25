@@ -1,0 +1,88 @@
+# ARGUS quality gate — runs on every push / PR.
+#
+# Mirrors `.claude/skills/code-quality-gauntlet`: CRAP score over real
+# coverage, mutation testing per module, dependency boundaries, plus the
+# full pytest suite and the strict Al Haouz backtest gate.
+#
+# Local parity: `make ci` + `make ci-mutation`.
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  quality:
+    name: Lint · coverage · CRAP · deps · backtest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Ruff
+        run: python -m ruff check src tests eval scripts
+      - name: Full test suite + coverage
+        run: |
+          python -m coverage run -m pytest tests/ -q
+          python -m coverage json -o coverage.json
+      - name: CRAP score (≤8, real coverage)
+        run: python .claude/skills/code-quality-gauntlet/scripts/crap_score.py src/argus --coverage coverage.json --threshold 8
+      - name: Dependency boundaries
+        run: python .claude/skills/code-quality-gauntlet/scripts/check_deps.py --rules rules.json
+      - name: Strict backtest gate
+        run: python -m eval.backtest_runner al_haouz_2023 --strict
+
+  mutation:
+    name: Mutation · ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # One matrix row per proven-clean target + its focused test suite.
+        # 0 survivors expected; any survivor fails the job at that site.
+        include:
+          - label: geohash
+            target: src/argus/domain/geohash.py
+            tests: tests/test_geohash.py tests/test_ids.py
+          - label: models
+            target: src/argus/domain/models.py
+            tests: tests/test_geohash.py tests/test_ids.py tests/test_mesh.py tests/test_store.py
+          - label: alerts
+            target: src/argus/alerts
+            tests: tests/test_alerts.py
+          - label: vectors
+            target: src/argus/vectors
+            tests: tests/test_dedup.py tests/test_optional_backends.py
+          - label: store
+            target: src/argus/store
+            tests: tests/test_store.py tests/test_alerts.py
+          - label: mesh
+            target: src/argus/verification/mesh.py
+            tests: tests/test_mesh.py
+          - label: verification
+            target: src/argus/verification
+            tests: tests/test_consensus.py tests/test_critic.py tests/test_trust.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Mutation run
+        timeout-minutes: 40
+        run: python .claude/skills/code-quality-gauntlet/scripts/mutation_test.py ${{ matrix.target }} --test-cmd "python -m pytest ${{ matrix.tests }} -q"

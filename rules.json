@@ -1,0 +1,22 @@
+{
+  "root": "src",
+  "modules": {
+    "domain":        { "prefix": "argus.domain",        "may_import": [] },
+    "observability": { "prefix": "argus.observability", "may_import": [] },
+    "config":        { "prefix": "argus.config",        "may_import": [] },
+    "bus":           { "prefix": "argus.bus",           "may_import": ["config", "observability"] },
+    "lake":          { "prefix": "argus.lake",          "may_import": ["config"] },
+    "vectors":       { "prefix": "argus.vectors",       "may_import": ["config"] },
+    "store":         { "prefix": "argus.store",         "may_import": ["config", "domain"] },
+    "ingestion":     { "prefix": "argus.ingestion",     "may_import": ["bus", "config", "domain", "lake", "observability"] },
+    "agents":        { "prefix": "argus.agents",        "may_import": ["bus", "config", "domain", "lake", "observability", "vectors"] },
+    "verification":  { "prefix": "argus.verification",  "may_import": ["bus", "config", "domain", "observability", "store"] },
+    "alerts":        { "prefix": "argus.alerts",        "may_import": ["config", "domain", "observability", "store"] },
+    "planning":      { "prefix": "argus.planning",      "may_import": ["agents", "config", "domain"] },
+    "pipeline":      { "prefix": "argus.pipeline",      "may_import": ["agents", "alerts", "bus", "config", "domain", "ingestion", "lake", "planning", "store", "verification"] },
+    "api":           { "prefix": "argus.api",           "may_import": ["bus", "config", "domain", "observability", "pipeline", "store"] },
+    "replay":        { "prefix": "argus.replay",        "may_import": ["config", "domain", "pipeline"] },
+    "loadtest":      { "prefix": "argus.loadtest",      "may_import": ["config", "ingestion", "pipeline"] },
+    "cli":           { "prefix": "argus.cli",           "may_import": ["config", "ingestion", "loadtest", "observability", "pipeline", "store"] }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "min_precision": 0.8,
+  "min_recall": 0.6
+}
