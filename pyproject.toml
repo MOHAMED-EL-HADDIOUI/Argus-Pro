@@ -9,7 +9,7 @@ description = "ARGUS — open-source multi-agent crisis intelligence platform: m
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-authors = [{ name = "ARGUS contributors" }]
+authors = [{ name = "Mohamed El Haddioui", email = "mohamedelhaddioui99@gmail.com" }, { name = "ARGUS contributors" }]
 keywords = ["multi-agent", "crisis", "streaming", "kafka", "llm", "verification"]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -54,8 +54,9 @@ all = ["argus[kafka,postgres,vectordb,s3,llm,dev]"]
 argus = "argus.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/example/argus"
-Documentation = "https://github.com/example/argus/tree/main/docs"
+Homepage = "https://github.com/MOHAMED-EL-HADDIOUI/Argus-Pro"
+Repository = "https://github.com/MOHAMED-EL-HADDIOUI/Argus-Pro.git"
+Documentation = "https://github.com/MOHAMED-EL-HADDIOUI/Argus-Pro/tree/main/docs"
 
 [tool.setuptools.packages.find]
 where = ["src"]
