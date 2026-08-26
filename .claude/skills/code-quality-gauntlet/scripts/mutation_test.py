@@ -104,20 +104,20 @@ def run_tests(test_cmd):
 
 
 def mutate_file(path, test_cmd, verbose):
-    source = path.read_text()
+    source = path.read_text(encoding="utf-8")
     tree = ast.parse(source)
     sites = find_sites(tree)
     if not sites:
         return []
 
     survivors = []
-    backup = path.read_text()
+    backup = path.read_text(encoding="utf-8")
     try:
         for i, site in enumerate(sites):
             mutant_tree = apply_mutation(tree, site)
             ast.fix_missing_locations(mutant_tree)
             mutated_source = ast.unparse(mutant_tree)
-            path.write_text(mutated_source)
+            path.write_text(mutated_source, encoding="utf-8")
 
             passed = run_tests(test_cmd)
             status = "SURVIVED (tests still pass!)" if passed else "killed"
@@ -126,7 +126,7 @@ def mutate_file(path, test_cmd, verbose):
             if passed:
                 survivors.append({"file": str(path), "line": site[1].lineno, "kind": site[0]})
     finally:
-        path.write_text(backup)  # always restore, even on error/timeout
+        path.write_text(backup, encoding="utf-8")  # always restore, even on error/timeout
 
     return survivors
 

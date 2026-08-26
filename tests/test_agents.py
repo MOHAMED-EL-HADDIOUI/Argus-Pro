@@ -14,7 +14,8 @@ from argus.agents.perception.social_agent import (
     deterministic_extract,
     social_confidence,
 )
-from argus.agents.perception.weather_agent import WeatherAgent
+from argus.agents.perception.weather_agent import RAIN_1H_MM, WIND_MS, WeatherAgent
+from argus.domain.enums import Specificity
 from argus.domain.models import RawEvent
 
 
@@ -64,12 +65,33 @@ async def test_weather_heavy_rain_flood(pipeline):
     raw = RawEvent(
         event_id="wx1", source="openweather", modality="weather",
         occurred_at=datetime.now(UTC),
-        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 35.0,
+        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 25.0,
                  "wind_speed_ms": 4.0, "condition": "Rain"},
     )
-    obs = await _agent(WeatherAgent, pipeline).ingest(raw)
+    agent = _agent(WeatherAgent, pipeline)
+    obs = await agent.ingest(raw)
     assert obs and obs[0].claim_type.value == "flood"
     assert obs[0].confidence > 0.55
+    # confidence scales with how far rain exceeds the threshold (line 38 binop);
+    # kept under the 0.9 cap so both the subtraction and division are pinned
+    assert obs[0].confidence == pytest.approx(0.55 + (25.0 - RAIN_1H_MM) / 40.0, abs=1e-3)
+    assert obs[0].severity == pytest.approx(min(1.0, obs[0].confidence * 0.9), abs=1e-3)
+    assert obs[0].extras["driver"] == "rain 25 mm/h"
+    assert obs[0].extras["rain_1h_mm"] == pytest.approx(25.0)
+    assert obs[0].extras["wind_speed_ms"] == pytest.approx(4.0)
+    assert "Marrakesh" in obs[0].summary
+
+
+async def test_weather_rain_saturates_at_cap(pipeline):
+    raw = RawEvent(
+        event_id="wx1b", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 120.0,
+                 "wind_speed_ms": 2.0, "condition": "Rain"},
+    )
+    obs = await _agent(WeatherAgent, pipeline).ingest(raw)
+    assert obs[0].confidence == pytest.approx(0.9)  # min() cap
+    assert obs[0].severity == pytest.approx(min(1.0, 0.9 * 0.9))
 
 
 async def test_weather_storm_winds(pipeline):
@@ -81,6 +103,108 @@ async def test_weather_storm_winds(pipeline):
     )
     obs = await _agent(WeatherAgent, pipeline).ingest(raw)
     assert obs and obs[0].claim_type.value == "storm"
+    assert obs[0].confidence == pytest.approx(
+        min(0.9, 0.55 + (30.0 - WIND_MS) / 40.0), abs=1e-3)
+
+
+async def test_weather_condition_storm_below_full_threshold(pipeline):
+    # extreme condition + wind >= 75% of threshold -> low-confidence storm
+    raw = RawEvent(
+        event_id="wx2b", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"lat": 31.6, "lon": -8.0, "city": "Essaouira", "rain_1h_mm": 0.0,
+                 "wind_speed_ms": WIND_MS * 0.8, "condition": "Thunderstorm"},
+    )
+    obs = await _agent(WeatherAgent, pipeline).ingest(raw)
+    assert obs and obs[0].claim_type.value == "storm"
+    assert obs[0].confidence == 0.55
+
+
+async def test_weather_extreme_condition_without_wind_ignored(pipeline):
+    # extreme wording but wind below the 75% gate -> routine, no observation
+    raw = RawEvent(
+        event_id="wx2c", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 0.0,
+                 "wind_speed_ms": WIND_MS * 0.5, "condition": "Extreme"},
+    )
+    assert await _agent(WeatherAgent, pipeline).ingest(raw) == []
+
+
+async def test_weather_missing_coords_ignored(pipeline):
+    raw = RawEvent(
+        event_id="wx4", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"city": "Marrakesh", "rain_1h_mm": 99.0},
+    )
+    assert await _agent(WeatherAgent, pipeline).ingest(raw) == []
+
+
+async def test_weather_partially_missing_coords_ignored(pipeline):
+    # one of lat/lon present is not enough — either missing must drop the event
+    raw = RawEvent(
+        event_id="wx4b", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"city": "Marrakesh", "rain_1h_mm": 99.0, "lat": 31.6},
+    )
+    assert await _agent(WeatherAgent, pipeline).ingest(raw) == []
+
+
+async def test_weather_llm_summary_used_when_available(pipeline):
+    class _FakeLLM:
+        enabled = True
+
+        async def extract(self, prompt, schema):
+            return {"summary": "LLM summary line"}
+
+    agent = _agent(WeatherAgent, pipeline)
+    agent.llm = _FakeLLM()
+    raw = RawEvent(
+        event_id="wx5", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 25.0,
+                 "wind_speed_ms": 4.0, "condition": "Rain"},
+    )
+    obs = await agent.ingest(raw)
+    assert obs[0].summary == "LLM summary line"
+
+
+async def test_weather_llm_none_result_falls_back(pipeline):
+    class _FakeLLM:
+        enabled = True
+
+        async def extract(self, prompt, schema):
+            return None
+
+    agent = _agent(WeatherAgent, pipeline)
+    agent.llm = _FakeLLM()
+    raw = RawEvent(
+        event_id="wx7", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 25.0,
+                 "wind_speed_ms": 4.0, "condition": "Rain"},
+    )
+    obs = await agent.ingest(raw)
+    assert "Severe weather" in obs[0].summary
+
+
+async def test_weather_llm_empty_summary_falls_back(pipeline):
+    class _FakeLLM:
+        enabled = True
+
+        async def extract(self, prompt, schema):
+            return {}
+
+    agent = _agent(WeatherAgent, pipeline)
+    agent.llm = _FakeLLM()
+    raw = RawEvent(
+        event_id="wx6", source="openweather", modality="weather",
+        occurred_at=datetime.now(UTC),
+        payload={"lat": 31.6, "lon": -8.0, "city": "Marrakesh", "rain_1h_mm": 25.0,
+                 "wind_speed_ms": 4.0, "condition": "Rain"},
+    )
+    obs = await agent.ingest(raw)
+    assert "Severe weather" in obs[0].summary
 
 
 async def test_weather_calm_ignored(pipeline):
@@ -155,7 +279,6 @@ def test_social_confidence_saturates():
 
 
 async def test_social_agent_emits_with_geo(pipeline):
-    
     raw = RawEvent(
         event_id="mstd1", source="mastodon", modality="social",
         occurred_at=datetime.now(UTC),
@@ -165,6 +288,36 @@ async def test_social_agent_emits_with_geo(pipeline):
     obs = await _agent(SocialSignalAgent, pipeline).ingest(raw)
     assert obs and obs[0].claim_type.value == "earthquake"
     assert obs[0].specificity.value == "eyewitness"
+    # eyewitness severity branch (line 132 compare flip)
+    assert obs[0].severity == 0.7
+
+
+async def test_social_agent_secondhand_severity(pipeline):
+    raw = RawEvent(
+        event_id="mstd1b", source="mastodon", modality="social",
+        occurred_at=datetime.now(UTC),
+        payload={"text": "rumor says there might be a fire near the forest", "lat": 31.06,
+                 "lon": -8.42, "author": "x"},
+    )
+    obs = await _agent(SocialSignalAgent, pipeline).ingest(raw)
+    assert obs and obs[0].specificity.value == "speculation"
+    # non-eyewitness severity branch (line 132 compare flip)
+    assert obs[0].severity == 0.5
+
+
+async def test_social_corroboration_increments(pipeline):
+    agent = _agent(SocialSignalAgent, pipeline)
+    for text in ("I saw the whole street flooded, water rising fast",
+                 "I saw the whole street flooded again today, water everywhere"):
+        raw = RawEvent(
+            event_id="mstd-c", source="mastodon", modality="social",
+            occurred_at=datetime.now(UTC),
+            payload={"text": text, "lat": 31.06, "lon": -8.42},
+        )
+        obs = await agent.ingest(raw)
+    # second distinct post of same type+geohash saw corroboration_count 1 (line 156 binop)
+    assert obs[0].extras["corroboration_count"] == 1
+    assert obs[0].confidence > social_confidence(Specificity.EYE_WITNESS, 0)
 
 
 async def test_social_agent_dedups_near_identical(pipeline):

@@ -10,7 +10,11 @@ wf = ROOT / ".github" / "workflows" / "ci.yml"
 doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
 
 jobs = doc["jobs"]
-assert set(jobs) == {"quality", "mutation"}, f"unexpected jobs: {sorted(jobs)}"
+assert set(jobs) == {"quality", "mutation", "frontend"}, f"unexpected jobs: {sorted(jobs)}"
+
+fe = [s.get("name", s.get("uses")) for s in jobs["frontend"]["steps"]]
+for required in ("Install", "Test", "Build (tsc + vite)"):
+    assert required in fe, f"frontend job missing step: {required}"
 
 steps = [s.get("name", s.get("uses")) for s in jobs["quality"]["steps"]]
 for required in ("Ruff", "Full test suite + coverage",

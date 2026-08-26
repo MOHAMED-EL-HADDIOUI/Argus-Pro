@@ -1,4 +1,4 @@
-.PHONY: install dev-install lint format test dataset backtest loadtest demo serve init-db frontend-install frontend-dev frontend-build compose-up compose-down clean
+.PHONY: install dev-install lint format test frontend-test dataset backtest loadtest demo serve init-db frontend-install frontend-dev frontend-build compose-up compose-down clean
 
 PY ?= .venv/Scripts/python   # Windows venv path; override with PY=python3 elsewhere
 
@@ -40,6 +40,8 @@ ci-mutation:
 	@echo "== store =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/store --test-cmd "$(PY) -m pytest tests/test_store.py tests/test_alerts.py -q"
 	@echo "== mesh =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/verification/mesh.py --test-cmd "$(PY) -m pytest tests/test_mesh.py -q"
 	@echo "== verification =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/verification --test-cmd "$(PY) -m pytest tests/test_consensus.py tests/test_critic.py tests/test_trust.py -q"
+	@echo "== agents =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/agents --test-cmd "$(PY) -m pytest tests/test_agents.py -q"
+	@echo "== planning =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/planning --test-cmd "$(PY) -m pytest tests/test_planning.py -q"
 
 loadtest:
 	$(PY) -m argus.cli loadtest --rate 500 --duration 30
@@ -55,6 +57,9 @@ init-db:
 
 frontend-install:
 	cd frontend && npm install
+
+frontend-test:
+	cd frontend && npm test
 
 frontend-dev:
 	cd frontend && npm run dev
