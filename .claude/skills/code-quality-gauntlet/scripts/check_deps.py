@@ -44,9 +44,8 @@ def module_for_prefix(import_name, modules):
     best_match, best_len = None, -1
     for name, cfg in modules.items():
         prefix = cfg["prefix"]
-        if import_name == prefix or import_name.startswith(prefix + "."):
-            if len(prefix) > best_len:
-                best_match, best_len = name, len(prefix)
+        if (import_name == prefix or import_name.startswith(prefix + ".")) and len(prefix) > best_len:
+            best_match, best_len = name, len(prefix)
     return best_match
 
 

@@ -12,9 +12,11 @@ import hmac
 import json
 import logging
 import time
+from urllib.parse import urlsplit
 
 import httpx
 
+from argus.alerts.url_guard import UrlNotAllowed, assert_allowed
 from argus.config import Settings
 from argus.domain.models import Claim
 from argus.observability.metrics import ALERT_FAILURES, ALERTS_DISPATCHED
@@ -69,8 +71,17 @@ class AlertDispatcher:
         body = json.dumps(payload, default=str).encode()
         headers = {"X-Argus-Signature": sign_payload(self.settings.alerts.hmac_secret, body)}
         for hook in await self.repo.active_webhooks():
-            if self._matches(hook, claim):
-                sent += await self._post_json(hook.url, payload, hook.channel, claim.claim_id, headers)
+            if not self._matches(hook, claim):
+                continue
+            # Re-validate at dispatch time: registration-time DNS can be stale
+            # (DNS rebinding), and hooks may have been edited out-of-band.
+            try:
+                await assert_allowed(hook.url)
+            except UrlNotAllowed as exc:
+                logger.warning("blocked webhook dispatch (%s): %s", hook.channel, exc)
+                ALERT_FAILURES.labels(channel=hook.channel).inc()
+                continue
+            sent += await self._post_json(hook.url, payload, hook.channel, claim.claim_id, headers)
         return sent
 
     async def dispatch_claim(self, claim: Claim, reason: str) -> int:
@@ -114,7 +125,9 @@ class AlertDispatcher:
                 ALERT_FAILURES.labels(channel=channel).inc()
             return ok
         except httpx.HTTPError as exc:
-            logger.warning("alert dispatch to %s failed: %s", url, exc)
+            # Log host only — full URLs can embed tokens (e.g. ?key=...).
+            host = urlsplit(url).hostname or "?"
+            logger.warning("alert dispatch to %s failed: %s", host, exc)
             await self.repo.log_alert(claim_id, channel, url, payload, False, str(exc))
             ALERT_FAILURES.labels(channel=channel).inc()
             return False

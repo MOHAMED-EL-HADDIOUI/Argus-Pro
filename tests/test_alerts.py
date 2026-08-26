@@ -22,6 +22,16 @@ from argus.store.repo import Repository
 SECRET = "test-hmac-secret"
 
 
+@pytest.fixture(autouse=True)
+def _no_dns(monkeypatch):
+    """Dispatch tests use MockTransport; the SSRF egress guard is exercised
+    separately in test_url_guard.py — skip live DNS checks here."""
+    async def _allow(url):
+        return url
+
+    monkeypatch.setattr("argus.alerts.dispatch.assert_allowed", _allow)
+
+
 def make_claim(claim_type: str = "flood", severity: float = 0.9) -> Claim:
     claim = Claim(
         claim_id="c" * 16,

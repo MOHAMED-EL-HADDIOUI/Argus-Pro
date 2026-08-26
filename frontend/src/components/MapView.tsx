@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef } from "react";
 import maplibregl, { Map as MlMap } from "maplibre-gl";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { ScatterplotLayer } from "@deck.gl/layers";
-import { STATUS_COLOR, type Claim, type ClaimStatus } from "../types";
+import { STATUS_COLOR, STATUS_STROKE, type Claim, type ClaimStatus } from "../types";
 
-const RGB: Record<ClaimStatus, [number, number, number]> = {
-  verified: [34, 197, 94],
-  pending: [234, 179, 8],
-  escalated: [249, 115, 22],
-  rejected: [100, 116, 139],
-};
+/** Hex → deck.gl RGB triplet (the palettes themselves live in types.ts). */
+function hexToRgb(hex: string): [number, number, number] {
+  const v = hex.replace("#", "");
+  return [
+    Number.parseInt(v.slice(0, 2), 16),
+    Number.parseInt(v.slice(2, 4), 16),
+    Number.parseInt(v.slice(4, 6), 16),
+  ];
+}
 
 interface Props {
   claims: Claim[];
@@ -77,20 +80,26 @@ export default function MapView({ claims, selectedId, onSelect }: Props) {
       id: "claims",
       data: claims,
       getPosition: (d) => [d.lon, d.lat],
-      getRadius: (d) => 6 + d.severity * 14,
+      getRadius: (d) => 6 + d.severity * 14 + (d.claim_id === selectedId ? 3 : 0),
       radiusUnits: "pixels",
       radiusMinPixels: 4,
       radiusMaxPixels: 26,
-      getFillColor: (d) => [...(RGB[d.status] ?? [128, 128, 128]), 210],
+      getFillColor: (d) => [...hexToRgb(STATUS_COLOR[d.status] ?? "#94a3b8"), 210],
       stroked: true,
-      getLineColor: (d) =>
-        d.claim_id === selectedId ? [255, 255, 255, 255] : [0, 0, 0, 60],
+      // The stroke always encodes status; selection widens it and lifts the marker.
+      getLineColor: (d) => [...hexToRgb(STATUS_STROKE[d.status] ?? "#94a3b8"), 255],
+      getLineWidth: (d) => (d.claim_id === selectedId ? 4 : 1),
+      lineWidthUnits: "pixels",
       lineWidthMinPixels: 1,
       pickable: true,
       onClick: ({ object }) => {
         if (object) selectRef.current(object.claim_id);
       },
-      updateTriggers: { getLineColor: [selectedId] },
+      updateTriggers: {
+        getLineColor: [selectedId],
+        getLineWidth: [selectedId],
+        getRadius: [selectedId],
+      },
     });
     overlay.setProps({ layers: [layer] });
     // Auto-fit once, when the first data arrives; manual re-fit via button.
@@ -107,14 +116,15 @@ export default function MapView({ claims, selectedId, onSelect }: Props) {
         type="button"
         className="fit-btn"
         title="Fit to claims"
+        aria-label="Fit map to claims"
         onClick={() => fit(claims)}
       >
         ⌖
       </button>
       <div className="legend">
-        {(Object.keys(RGB) as ClaimStatus[]).map((s) => (
+        {(Object.keys(STATUS_COLOR) as ClaimStatus[]).map((s) => (
           <span key={s} className="legend-item">
-            <span className="dot" style={{ background: STATUS_COLOR[s] }} />
+            <span className="dot" aria-hidden="true" style={{ background: STATUS_COLOR[s] }} />
             {s}
           </span>
         ))}

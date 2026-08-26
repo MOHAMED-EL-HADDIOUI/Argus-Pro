@@ -26,10 +26,8 @@ Exit code is nonzero if any mutant survived — wire this into an agent loop:
 import argparse
 import ast
 import copy
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 # operator -> mutated operator, grouped by AST node type

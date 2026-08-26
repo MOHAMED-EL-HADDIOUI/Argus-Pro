@@ -18,6 +18,12 @@ class Base(DeclarativeBase):
 
 class ClaimRow(Base):
     __tablename__ = "claims"
+    __table_args__ = (
+        # Composite indexes matching the API's dominant query shapes:
+        # status/type filters ordered by recency, and bbox prefilter lookups.
+        Index("ix_claims_status_updated", "status", "last_updated"),
+        Index("ix_claims_type_geohash", "claim_type", "geohash"),
+    )
 
     claim_id: Mapped[str] = mapped_column(String(16), primary_key=True)
     claim_type: Mapped[str] = mapped_column(String(20), index=True)
@@ -41,6 +47,10 @@ class ClaimRow(Base):
 
 class ObservationRow(Base):
     __tablename__ = "observations"
+    __table_args__ = (
+        # Sibling lookups (critic + anchoring) filter type+geohash by time window.
+        Index("ix_obs_type_geohash_time", "claim_type", "geohash", "timestamp"),
+    )
 
     observation_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     claim_id: Mapped[str | None] = mapped_column(String(16), index=True, nullable=True)

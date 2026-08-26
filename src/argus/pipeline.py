@@ -11,7 +11,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
+from functools import partial
+from typing import Any
 
 from argus.agents.perception import (
     NewsAgent,
@@ -31,6 +34,7 @@ from argus.domain.models import Observation, RawEvent
 from argus.ingestion.base import BaseConnector
 from argus.ingestion.connectors import build_connectors
 from argus.lake.writer import ParquetLake
+from argus.observability.metrics import TASK_RESTARTS
 from argus.planning.planner import PlannerAgent
 from argus.planning.simulation import SimulationAgent
 from argus.store.db import Database
@@ -86,20 +90,40 @@ class Pipeline:
 
     # -- live mode ---------------------------------------------------------
     async def run_live(self) -> None:
-        """Full streaming stack until cancelled."""
+        """Full streaming stack until cancelled. Every long-running task is
+        supervised: an unexpected crash is logged, metered, and restarted
+        with backoff instead of silently halving the pipeline."""
         await self.setup()
         loop = asyncio.get_running_loop()
-        self._tasks.append(loop.create_task(self._run_connectors(), name="connectors"))
+
+        def spawn(name: str, factory: Callable[[], Coroutine[Any, Any, None]]) -> None:
+            self._tasks.append(loop.create_task(self._supervise(name, factory), name=name))
+
+        for connector in self.connectors:
+            spawn(f"connector-{connector.source}", partial(connector.run, self.stop))
         for agent in self.agents:
-            self._tasks.append(loop.create_task(agent.run(self.stop), name=f"agent-{agent.agent_id}"))
-        self._tasks.append(loop.create_task(self._run_mesh(), name="mesh"))
-        self._tasks.append(loop.create_task(self._run_alerts(), name="alerts"))
-        self._tasks.append(loop.create_task(self._maintenance_loop(), name="maintenance"))
+            spawn(f"agent-{agent.agent_id}", partial(agent.run, self.stop))
+        spawn("mesh", self._run_mesh)
+        spawn("alerts", self._run_alerts)
+        spawn("maintenance", self._maintenance_loop)
         logger.info("pipeline live: %d connectors, %d agents", len(self.connectors), len(self.agents))
         await asyncio.Event().wait()  # run until cancelled
 
-    async def _run_connectors(self) -> None:
-        await asyncio.gather(*(c.run(self.stop) for c in self.connectors), return_exceptions=True)
+    async def _supervise(self, name: str, factory: Callable[[], Coroutine[Any, Any, None]]) -> None:
+        backoff = 1.0
+        while not self.stop.is_set():
+            try:
+                await factory()
+                return  # clean exit (stop event or consumer shutdown)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                if self.stop.is_set():
+                    return
+                TASK_RESTARTS.labels(task=name).inc()
+                logger.exception("task '%s' crashed; restarting in %.0fs", name, backoff)
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2.0, 60.0)
 
     async def _run_mesh(self) -> None:
         async def handler(topic: str, value: dict) -> None:

@@ -13,8 +13,8 @@
     "verification":  { "prefix": "argus.verification",  "may_import": ["bus", "config", "domain", "observability", "store"] },
     "alerts":        { "prefix": "argus.alerts",        "may_import": ["config", "domain", "observability", "store"] },
     "planning":      { "prefix": "argus.planning",      "may_import": ["agents", "config", "domain"] },
-    "pipeline":      { "prefix": "argus.pipeline",      "may_import": ["agents", "alerts", "bus", "config", "domain", "ingestion", "lake", "planning", "store", "verification"] },
-    "api":           { "prefix": "argus.api",           "may_import": ["bus", "config", "domain", "observability", "pipeline", "store"] },
+    "pipeline":      { "prefix": "argus.pipeline",      "may_import": ["agents", "alerts", "bus", "config", "domain", "ingestion", "lake", "observability", "planning", "store", "verification"] },
+    "api":           { "prefix": "argus.api",           "may_import": ["alerts", "bus", "config", "domain", "observability", "pipeline", "store"] },
     "replay":        { "prefix": "argus.replay",        "may_import": ["config", "domain", "pipeline"] },
     "loadtest":      { "prefix": "argus.loadtest",      "may_import": ["config", "ingestion", "pipeline"] },
     "cli":           { "prefix": "argus.cli",           "may_import": ["config", "ingestion", "loadtest", "observability", "pipeline", "store"] }

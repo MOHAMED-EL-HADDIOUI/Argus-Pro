@@ -67,8 +67,22 @@ describe("Feed", () => {
     fireEvent.click(screen.getAllByText("M5.8 near Marrakech")[0]);
     expect(onSelect).toHaveBeenCalledWith("c1");
 
-    // selected row is highlighted
-    const selected = screen.getByRole("button", { name: /🌊/ });
+    // selected row is highlighted; its accessible name no longer carries the
+    // decorative emoji, so query by content instead.
+    const selected = screen.getByRole("button", { name: /42%/ });
     expect(selected.className).toContain("selected");
+    const icon = selected.querySelector(".feed-icon");
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("falls back to a generic icon for unknown claim types", () => {
+    render(
+      <Feed
+        claims={[makeClaim({ claim_type: "alien" as Claim["claim_type"] })]}
+        selectedId={null}
+        onSelect={() => {}}
+      />,
+    );
+    expect(screen.getByText("❓")).toBeInTheDocument();
   });
 });

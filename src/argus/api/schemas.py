@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
 
 from argus.domain.models import Claim
 
@@ -57,14 +59,14 @@ class ClaimDetailOut(ClaimOut):
 
 
 class ReviewRequest(BaseModel):
-    reviewer: str
-    decision: str  # "confirm" | "reject"
-    note: str = ""
+    reviewer: str = Field(min_length=1, max_length=120)
+    decision: Literal["confirm", "reject"]
+    note: str = Field(default="", max_length=2000)
 
 
 class WebhookSubscribe(BaseModel):
-    url: str
+    url: str = Field(max_length=2000)
     channel: str = "webhook"  # webhook | slack
-    regions: list[str] = Field(default_factory=list)  # geohash prefixes
-    claim_types: list[str] = Field(default_factory=list)
-    min_severity: float = 0.5
+    regions: list[Annotated[str, StringConstraints(max_length=12)]] = Field(default_factory=list, max_length=20)
+    claim_types: list[Annotated[str, StringConstraints(max_length=40)]] = Field(default_factory=list, max_length=20)
+    min_severity: float = Field(default=0.5, ge=0.0, le=1.0, allow_inf_nan=False)

@@ -35,33 +35,65 @@ export const api = {
   },
 };
 
+/** Failed WS attempts before we degrade to REST polling. */
+const DEGRADE_AFTER = 4;
+/** Consecutive total failures (WS attempts + poll ticks) before going stale. */
+const STALE_AFTER = 6;
+const POLL_MS = 10_000;
+
 /**
  * Live claim feed over the /stream/claims WebSocket with automatic reconnect,
- * degrading to 10 s REST polling after four failed attempts. Returns a cleanup fn.
+ * degrading to 10 s REST polling after four failed attempts. After six
+ * consecutive total failures across both transports the connection reports
+ * "stale": polling keeps running, and `lastSuccess` carries the timestamp of
+ * the most recent successful update so the UI can say how old the data is.
+ * Returns a cleanup fn.
  */
 export function openClaimSocket(handlers: {
   snapshot: (claims: Claim[]) => void;
   update: (claim: Claim) => void;
   state: (state: ConnState) => void;
+  lastSuccess?: (ts: number) => void;
 }): () => void {
   let stopped = false;
   let attempt = 0;
+  let failures = 0;
+  let state: ConnState = "offline";
   let ws: WebSocket | null = null;
   let pollTimer: number | null = null;
 
+  const setState = (next: ConnState): void => {
+    if (state === next) return;
+    state = next;
+    handlers.state(next);
+  };
+
+  /** Any success — socket or poll — resets the failure streak and exits stale. */
+  const noteSuccess = (via: "ws" | "poll"): void => {
+    failures = 0;
+    setState(via === "ws" ? "live" : "polling");
+    handlers.lastSuccess?.(Date.now());
+  };
+
+  const noteFailure = (): void => {
+    failures += 1;
+    if (failures >= STALE_AFTER) setState("stale"); // keep polling, flag staleness
+  };
+
   const startPolling = (): void => {
     if (pollTimer !== null) return;
-    handlers.state("polling");
+    if (state !== "stale") setState("polling");
     const tick = async (): Promise<void> => {
       try {
         const { claims } = await api.claims({ limit: "300" });
         handlers.snapshot(claims);
+        noteSuccess("poll");
       } catch {
-        /* transient — keep polling */
+        noteFailure(); // transient — keep polling
       }
     };
     void tick();
-    pollTimer = window.setInterval(tick, 10_000);
+    pollTimer = window.setInterval(tick, POLL_MS);
   };
 
   const stopPolling = (): void => {
@@ -79,7 +111,7 @@ export function openClaimSocket(handlers: {
     ws.onopen = () => {
       attempt = 0;
       stopPolling();
-      handlers.state("live");
+      noteSuccess("ws");
     };
     ws.onmessage = (ev: MessageEvent<string>) => {
       try {
@@ -95,7 +127,8 @@ export function openClaimSocket(handlers: {
     ws.onclose = () => {
       if (stopped) return;
       attempt += 1;
-      if (attempt >= 4) startPolling(); // degrade but keep retrying
+      noteFailure();
+      if (attempt >= DEGRADE_AFTER) startPolling(); // degrade but keep retrying
       const delay = Math.min(500 * 2 ** attempt, 5_000);
       window.setTimeout(connect, delay);
     };

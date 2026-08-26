@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, openClaimSocket } from "./api";
+import { byRecency, byUrgency } from "./sort";
 import {
   STATUS_COLOR,
   TYPE_ICON,
@@ -16,6 +17,7 @@ import Feed from "./components/Feed";
 import Timeline from "./components/Timeline";
 import ClaimDrawer from "./components/ClaimDrawer";
 import AgentsTab from "./components/AgentsTab";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 const STATUSES: Array<"all" | ClaimStatus> = ["all", "verified", "pending", "escalated", "rejected"];
 const TYPES: Array<"all" | ClaimType> = ["all", "earthquake", "flood", "fire", "storm", "other"];
@@ -24,6 +26,14 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "queue", label: "Review queue" },
   { id: "agents", label: "Agent trust" },
 ];
+
+/** Decorative glyph per connection state (the word itself is the accessible text). */
+const CONN_GLYPH: Record<ConnState, string> = {
+  live: "●",
+  polling: "◐",
+  stale: "◌",
+  offline: "○",
+};
 
 function mergeSnapshot(prev: Map<string, Claim>, incoming: Claim[]): Map<string, Claim> {
   void prev;
@@ -36,19 +46,22 @@ function mergeUpdate(prev: Map<string, Claim>, c: Claim): Map<string, Claim> {
   return next;
 }
 
-function byRecency(a: Claim, b: Claim): number {
-  return Date.parse(b.last_updated) - Date.parse(a.last_updated);
+function fmtClock(ts: number | null): string {
+  return ts === null ? "unknown" : new Date(ts).toLocaleTimeString();
 }
 
 export default function App() {
   const [claims, setClaims] = useState<Map<string, Claim>>(new Map());
   const [conn, setConn] = useState<ConnState>("offline");
+  const [lastSuccess, setLastSuccess] = useState<number | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [trust, setTrust] = useState<TrustScore[]>([]);
   const [tab, setTab] = useState<Tab>("feed");
   const [statusFilter, setStatusFilter] = useState<"all" | ClaimStatus>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | ClaimType>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Re-render every 30 s so relative timestamps ("3m ago") keep ticking.
+  const [, bumpTick] = useState(0);
 
   useEffect(
     () =>
@@ -56,9 +69,15 @@ export default function App() {
         snapshot: (cs) => setClaims((prev) => mergeSnapshot(prev, cs)),
         update: (c) => setClaims((prev) => mergeUpdate(prev, c)),
         state: setConn,
+        lastSuccess: setLastSuccess,
       }),
     [],
   );
+
+  useEffect(() => {
+    const id = window.setInterval(() => bumpTick((n) => n + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Health + trust refresh on an interval (cheap reads).
   useEffect(() => {
@@ -91,7 +110,8 @@ export default function App() {
       ),
     [all, statusFilter, typeFilter],
   );
-  const queue = useMemo(() => all.filter((c) => c.status === "escalated"), [all]);
+  // Human-review queue is urgency-first: severity desc, stalest update breaks ties.
+  const queue = useMemo(() => all.filter((c) => c.status === "escalated").sort(byUrgency), [all]);
 
   const counts = useMemo(() => {
     const acc: Record<ClaimStatus, number> = { pending: 0, verified: 0, rejected: 0, escalated: 0 };
@@ -109,87 +129,106 @@ export default function App() {
     });
   }, []);
 
-  const connClass = conn === "live" ? " live" : conn === "polling" ? " polling" : "";
+  const connClass = conn === "offline" ? "" : ` ${conn}`;
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">◉</span>
+          <span className="brand-mark" aria-hidden="true">◉</span>
           <span className="brand-name">ARGUS</span>
           <span className="brand-sub">multi-agent crisis intelligence</span>
         </div>
         <div className="stats">
           {(Object.keys(counts) as ClaimStatus[]).map((s) => (
             <span key={s} className="stat">
-              <span className="dot" style={{ background: STATUS_COLOR[s] }} />
+              <span className="dot" aria-hidden="true" style={{ background: STATUS_COLOR[s] }} />
               {counts[s]} <em>{s}</em>
             </span>
           ))}
-          <span className={`conn${connClass}`}>
-            {conn === "live" ? "● live" : conn === "polling" ? "◐ polling" : "○ offline"}
+          <span className={`conn${connClass}`} role="status">
+            <span aria-hidden="true">{CONN_GLYPH[conn]}</span> {conn}
           </span>
           {health && (
             <span className="stat agents-count" title={health.agents.join(", ")}>
-              ⚙ {health.agents.length} agents · {health.connectors} feeds
+              <span aria-hidden="true">⚙</span> {health.agents.length} agents ·{" "}
+              {health.connectors} feeds
             </span>
           )}
         </div>
       </header>
 
+      {conn === "stale" && (
+        <div className="conn-banner" role="status" aria-live="polite">
+          Live feed unavailable — showing data as of {fmtClock(lastSuccess)}
+        </div>
+      )}
+
       <main className="main">
-        <section className="map-wrap">
-          <MapView claims={filtered} selectedId={selectedId} onSelect={setSelectedId} />
-        </section>
+        <ErrorBoundary>
+          <section className="map-wrap">
+            <MapView claims={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+          </section>
 
-        <aside className="sidebar">
-          <div className="filters">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s === "all" ? "all statuses" : s}
-                </option>
-              ))}
-            </select>
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}>
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t === "all" ? "all types" : `${TYPE_ICON[t]} ${t}`}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <nav className="tabs">
-            {TABS.map((t) => (
-              <button
-                type="button"
-                key={t.id}
-                className={`tab${tab === t.id ? " active" : ""}`}
-                onClick={() => setTab(t.id)}
+          <aside className="sidebar">
+            <div className="filters">
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
               >
-                {t.label}
-                {t.id === "queue" && queue.length > 0 && <span className="badge">{queue.length}</span>}
-              </button>
-            ))}
-          </nav>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s === "all" ? "all statuses" : s}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter by type"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}
+              >
+                {TYPES.map((t) => (
+                  <option key={t} value={t} aria-label={t === "all" ? undefined : t}>
+                    {t === "all" ? "all types" : `${TYPE_ICON[t]} ${t}`}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="tab-body">
-            {tab === "feed" && (
-              <Feed claims={filtered} selectedId={selectedId} onSelect={setSelectedId} />
-            )}
-            {tab === "queue" && (
-              <Feed claims={queue} selectedId={selectedId} onSelect={setSelectedId} />
-            )}
-            {tab === "agents" && <AgentsTab trust={trust} />}
-          </div>
+            <nav className="tabs">
+              {TABS.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  className={`tab${tab === t.id ? " active" : ""}`}
+                  onClick={() => setTab(t.id)}
+                >
+                  {t.label}
+                  {t.id === "queue" && queue.length > 0 && (
+                    <span className="badge">{queue.length}</span>
+                  )}
+                </button>
+              ))}
+            </nav>
 
-          <Timeline claims={all} />
-        </aside>
+            <div className="tab-body">
+              {tab === "feed" && (
+                <Feed claims={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+              )}
+              {tab === "queue" && (
+                <Feed claims={queue} selectedId={selectedId} onSelect={setSelectedId} />
+              )}
+              {tab === "agents" && <AgentsTab trust={trust} />}
+            </div>
 
-        {selectedId && (
-          <ClaimDrawer claimId={selectedId} onClose={() => setSelectedId(null)} onActed={act} />
-        )}
+            <Timeline claims={all} />
+          </aside>
+
+          {selectedId && (
+            <ClaimDrawer claimId={selectedId} onClose={() => setSelectedId(null)} onActed={act} />
+          )}
+        </ErrorBoundary>
       </main>
     </div>
   );

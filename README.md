@@ -52,6 +52,22 @@ Every infrastructure boundary degrades gracefully — the same code runs on an
 in-memory bus + SQLite (default) or Kafka + Postgres ([ADR-0001]). Selection is
 environment-driven; see [.env.example](.env.example).
 
+## API security posture
+
+The dashboard-facing API is **read-open, write-closed**:
+
+- Reads (`GET /claims`, `/agents`, `/health`, WebSocket stream) need no auth.
+- Writes (`POST /claims/{id}/review`, `/alerts/subscribe`) are **fail-closed**:
+  with no token configured they return `503`. Set `ARGUS_API_TOKEN` and pass it
+  as the `X-API-Token` header — or opt into open writes for local dev only via
+  `ARGUS_ALLOW_OPEN_WRITES=1`.
+- Subscriber webhook URLs are validated against an SSRF egress guard at
+  subscribe time **and** re-checked immediately before every dispatch (scheme
+  allowlist, no embedded credentials, DNS must resolve outside
+  private/link-local/metadata ranges).
+- Grafana in the compose stack requires admin login (no anonymous access);
+  Postgres/MinIO/Qdrant ports are not published to the host.
+
 ## How verification works
 
 1. **Claim identity** — `sha256(type|geohash5|15min-bucket)[:16]`; independent

@@ -22,7 +22,9 @@ from argus.pipeline import Pipeline
 async def _drain(pipeline: Pipeline, seconds: float):
     """Run the live task topology for a bounded time, then shut down."""
     loop = asyncio.get_running_loop()
-    tasks = [loop.create_task(pipeline._run_connectors(), name="connectors")]
+    tasks = [
+        loop.create_task(c.run(pipeline.stop), name=f"connector-{c.source}") for c in pipeline.connectors
+    ]
     tasks += [loop.create_task(a.run(pipeline.stop), name=f"agent-{a.agent_id}") for a in pipeline.agents]
     tasks.append(loop.create_task(pipeline._run_mesh(), name="mesh"))
     deadline = loop.time() + seconds

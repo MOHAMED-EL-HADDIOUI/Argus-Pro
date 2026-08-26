@@ -90,13 +90,48 @@ def test_agent_trust_endpoint(client):
     assert r2.json()["scores"][0]["note"] == "default prior"
 
 
-def test_webhook_subscription(client):
+def test_webhook_subscription(client, monkeypatch):
+    async def _allow(url):
+        return url
+
+    monkeypatch.setattr("argus.api.routers.alerts.assert_allowed", _allow)
     r = client.post(
         "/alerts/subscribe",
         json={"url": "https://example.com/hook", "regions": ["sw"], "claim_types": ["earthquake"]},
     )
     assert r.status_code == 200
     assert r.json()["ok"] is True
+
+
+def test_webhook_ssrf_blocked_at_registration(client, monkeypatch):
+    # No DNS patch here: metadata/loopback IPs are rejected before resolution
+    # even attempts a real lookup.
+    r = client.post(
+        "/alerts/subscribe",
+        json={"url": "http://169.254.169.254/latest/meta-data/", "channel": "webhook"},
+    )
+    assert r.status_code == 400
+    assert "not allowed" in r.json()["detail"]
+
+
+def test_writes_disabled_when_unconfigured(tmp_path):
+    """Fail-closed default: no token AND no explicit opt-in -> 503 on writes."""
+    from argus.config import Settings
+
+    s = Settings()
+    s.store.url = f"sqlite+aiosqlite:///{(tmp_path / 'fc.db').as_posix()}"
+    s.lake.url = str(tmp_path / "lake")
+    s.data_dir = tmp_path
+    s.api.token = ""
+    s.api.allow_open_writes = False
+    from fastapi.testclient import TestClient
+
+    from argus.api.main import create_app
+
+    with TestClient(create_app(s)) as c:
+        r = c.post("/claims/deadbeefdeadbeef/review", json={"reviewer": "op", "decision": "confirm"})
+        assert r.status_code == 503
+        assert "ARGUS_API_TOKEN" in r.json()["detail"]
 
 
 def test_metrics_endpoint(client):

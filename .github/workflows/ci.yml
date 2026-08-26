@@ -60,7 +60,7 @@ jobs:
             tests: tests/test_geohash.py tests/test_ids.py tests/test_mesh.py tests/test_store.py
           - label: alerts
             target: src/argus/alerts
-            tests: tests/test_alerts.py
+            tests: tests/test_alerts.py tests/test_url_guard.py
           - label: vectors
             target: src/argus/vectors
             tests: tests/test_dedup.py tests/test_optional_backends.py
@@ -73,6 +73,15 @@ jobs:
           - label: verification
             target: src/argus/verification
             tests: tests/test_consensus.py tests/test_critic.py tests/test_trust.py
+          - label: pipeline
+            target: src/argus/pipeline.py
+            tests: tests/test_live.py
+          - label: bus
+            target: src/argus/bus
+            tests: tests/test_bus.py tests/test_live.py
+          - label: api
+            target: src/argus/api
+            tests: tests/test_api.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

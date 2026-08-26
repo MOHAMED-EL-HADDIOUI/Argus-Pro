@@ -35,13 +35,16 @@ ci:
 ci-mutation:
 	@echo "== geohash =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/domain/geohash.py --test-cmd "$(PY) -m pytest tests/test_geohash.py tests/test_ids.py -q"
 	@echo "== models =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/domain/models.py --test-cmd "$(PY) -m pytest tests/test_geohash.py tests/test_ids.py tests/test_mesh.py tests/test_store.py -q"
-	@echo "== alerts =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/alerts --test-cmd "$(PY) -m pytest tests/test_alerts.py -q"
+	@echo "== alerts =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/alerts --test-cmd "$(PY) -m pytest tests/test_alerts.py tests/test_url_guard.py -q"
 	@echo "== vectors =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/vectors --test-cmd "$(PY) -m pytest tests/test_dedup.py tests/test_optional_backends.py -q"
 	@echo "== store =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/store --test-cmd "$(PY) -m pytest tests/test_store.py tests/test_alerts.py -q"
 	@echo "== mesh =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/verification/mesh.py --test-cmd "$(PY) -m pytest tests/test_mesh.py -q"
 	@echo "== verification =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/verification --test-cmd "$(PY) -m pytest tests/test_consensus.py tests/test_critic.py tests/test_trust.py -q"
 	@echo "== agents =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/agents --test-cmd "$(PY) -m pytest tests/test_agents.py -q"
 	@echo "== planning =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/planning --test-cmd "$(PY) -m pytest tests/test_planning.py -q"
+	@echo "== pipeline =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/pipeline.py --test-cmd "$(PY) -m pytest tests/test_live.py -q"
+	@echo "== bus =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/bus --test-cmd "$(PY) -m pytest tests/test_bus.py tests/test_live.py -q"
+	@echo "== api =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/api --test-cmd "$(PY) -m pytest tests/test_api.py -q"
 
 loadtest:
 	$(PY) -m argus.cli loadtest --rate 500 --duration 30

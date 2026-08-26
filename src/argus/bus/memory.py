@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
-from collections.abc import AsyncIterator
 
 from argus.bus.base import Message
 from argus.observability.metrics import BUS_PUBLISHED
@@ -13,6 +12,27 @@ from argus.observability.metrics import BUS_PUBLISHED
 logger = logging.getLogger(__name__)
 
 _QUEUE_MAX = 50_000
+
+
+class _SubscriberStream:
+    """Async iterator over one subscriber queue.
+
+    Carries its own ``unsubscribe`` hook: async generators can't hold
+    attributes, and WebSocket clients must detach their queues on disconnect
+    or the fan-out loop feeds dead queues until memory dies.
+    """
+
+    __slots__ = ("_queue", "unsubscribe")
+
+    def __init__(self, queue: asyncio.Queue[Message], unsubscribe) -> None:
+        self._queue = queue
+        self.unsubscribe = unsubscribe
+
+    def __aiter__(self) -> _SubscriberStream:
+        return self
+
+    async def __anext__(self) -> Message:
+        return await self._queue.get()
 
 
 class InMemoryEventBus:
@@ -38,15 +58,24 @@ class InMemoryEventBus:
             logger.warning("dropped %d messages (queue full) on %s", dropped, topic)
         BUS_PUBLISHED.labels(topic=topic).inc()
 
-    def subscribe(self, topics: list[str], group: str) -> AsyncIterator[Message]:
+    def subscribe(self, topics: list[str], group: str) -> _SubscriberStream:
         queue: asyncio.Queue[Message] = asyncio.Queue(maxsize=_QUEUE_MAX)
         for t in topics:
             self._groups[(t, group)].append(queue)
-        return self._consume(queue)
 
-    async def _consume(self, queue: asyncio.Queue[Message]) -> AsyncIterator[Message]:
-        while True:
-            yield await queue.get()
+        def _unsubscribe() -> None:
+            # Drop the queues so a finished consumer stops accumulating
+            # messages (WS clients that disconnect must call this — the
+            # fan-out loop otherwise feeds dead queues until memory dies).
+            for t in topics:
+                remaining = [q for q in self._groups.get((t, group), []) if q is not queue]
+                if remaining:
+                    self._groups[(t, group)] = remaining
+                else:
+                    self._groups.pop((t, group), None)
+
+        stream = _SubscriberStream(queue, _unsubscribe)
+        return stream
 
     async def close(self) -> None:
         self._closed = True

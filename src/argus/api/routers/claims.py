@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -20,6 +21,10 @@ def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
         lat_min, lat_max, lon_min, lon_max = (float(x) for x in bbox.split(","))
     except ValueError:
         raise HTTPException(400, "bbox must be lat_min,lat_max,lon_min,lon_max") from None
+    if not all(math.isfinite(v) for v in (lat_min, lat_max, lon_min, lon_max)):
+        raise HTTPException(400, "bbox values must be finite")
+    if not (-90 <= lat_min <= lat_max <= 90 and -180 <= lon_min <= lon_max <= 180):
+        raise HTTPException(400, "bbox out of range: lat [-90,90], lon [-180,180], min<=max")
     return lat_min, lat_max, lon_min, lon_max
 
 

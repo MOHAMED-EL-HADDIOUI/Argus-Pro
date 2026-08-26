@@ -28,11 +28,17 @@ export default function Feed({ claims, selectedId, onSelect }: Props) {
           className={`feed-row${c.claim_id === selectedId ? " selected" : ""}`}
           onClick={() => onSelect(c.claim_id)}
         >
-          <span className="feed-icon">{TYPE_ICON[c.claim_type]}</span>
+          <span className="feed-icon" aria-hidden="true">
+            {TYPE_ICON[c.claim_type] ?? "❓"}
+          </span>
           <span className="feed-main">
             <span className="feed-summary">{c.summary || c.claim_type}</span>
             <span className="feed-meta">
-              <span className="dot" style={{ background: STATUS_COLOR[c.status] }} />
+              <span
+                className="dot"
+                aria-hidden="true"
+                style={{ background: STATUS_COLOR[c.status] ?? "#94a3b8" }}
+              />
               {c.status} · {c.modalities.join("+") || "?"} · {c.n_observations} obs ·{" "}
               {c.geohash}
             </span>

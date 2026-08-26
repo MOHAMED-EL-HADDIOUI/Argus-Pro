@@ -1,0 +1,78 @@
+groups:
+  - name: argus-pipeline
+    rules:
+      # Ingestion falling behind real-world event time.
+      - alert: ArgusIngestLagHigh
+        expr: max by (source) (argus_ingest_lag_seconds) > 600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ingest lag >10min for {{ $labels.source }}"
+          description: "Events from {{ $labels.source }} are arriving more than 600s after occurrence time; check the connector and upstream feed."
+
+      - alert: ArgusDlqGrowing
+        expr: sum(rate(argus_dlq_total[10m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Messages landing in the DLQ"
+          description: "Dead-letter rate is non-zero for 5+ minutes — inspect the {{ $labels.topic }} topic payloads and consumer logs."
+
+      - alert: ArgusConnectorCircuitOpen
+        expr: max_over_time(argus_connector_circuit_state[5m]) == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit breaker open for {{ $labels.source }}"
+          description: "The connector for {{ $labels.source }} tripped its circuit breaker; ingestion is paused until it recovers."
+
+      - alert: ArgusConnectorFailures
+        expr: increase(argus_connector_failures_total[15m]) > 5
+        labels:
+          severity: info
+        annotations:
+          summary: "{{ $value }} fetch failures for {{ $labels.source }} in 15m"
+
+      - alert: ArgusTaskRestarting
+        expr: increase(argus_task_restarts_total[15m]) > 2
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pipeline task {{ $labels.task }} keeps restarting"
+          description: "More than 2 supervised restarts in 15 minutes indicates a crash loop, not a blip."
+
+  - name: argus-alerting
+    rules:
+      - alert: ArgusAlertDispatchFailing
+        expr: increase(argus_alert_failures_total[15m]) > 3
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alert dispatch failing on {{ $labels.channel }}"
+          description: "Verified-crisis notifications are not reaching {{ $labels.channel }} — this silences the product's primary output."
+
+  - name: argus-verification
+    rules:
+      - alert: ArgusVerificationSlowP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(argus_verification_latency_seconds_bucket[30m]))
+          ) > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Verification p95 latency above 5 minutes"
+          description: "First-signal → verified-decision p95 has exceeded 300s for 10 minutes; mesh consumers may be starved."
+
+  - name: argus-enrichment
+    rules:
+      - alert: ArgusLLMDegraded
+        expr: increase(argus_llm_failures_total[30m]) > 5
+        labels:
+          severity: info
+        annotations:
+          summary: "LLM enrichment falling back to deterministic path"
+          description: "More than 5 extraction failures/fallbacks in 30 minutes; agents still run but at reduced fidelity."

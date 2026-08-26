@@ -110,6 +110,9 @@ class ApiSettings(BaseSettings):
     port: int = 8000
     token: str = Field(default_factory=lambda: os.environ.get("ARGUS_API_TOKEN", ""))
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    allow_open_writes: bool = False  # explicit opt-in to unauthenticated writes (dev only)
+    trusted_proxy_depth: int = 0  # >0: derive client IP from X-Forwarded-For behind N trusted hops
+    ws_per_ip: int = 5  # concurrent WebSocket connections allowed per client IP
 
     @property
     def origins(self) -> list[str]:
@@ -123,6 +126,10 @@ class AlertSettings(BaseSettings):
     slack_webhook_url: str = Field(default_factory=lambda: os.environ.get("ARGUS_SLACK_WEBHOOK_URL", ""))
     hmac_secret: str = "change-me"
     min_severity: float = 0.5  # only alert on claims at least this severe
+
+    @property
+    def hmac_configured(self) -> bool:
+        return self.hmac_secret != "change-me"
 
 
 class Settings(BaseSettings):

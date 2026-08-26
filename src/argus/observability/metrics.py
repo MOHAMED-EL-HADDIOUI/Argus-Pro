@@ -36,3 +36,11 @@ CIRCUIT_STATE = Gauge(
 INGEST_LAG = Gauge(
     "argus_ingest_lag_seconds", "Now minus event occurrence time at ingestion", ["source"]
 )
+WS_CONNECTIONS = Gauge("argus_ws_connections", "Active WebSocket dashboard connections")
+TASK_RESTARTS = Counter(
+    "argus_task_restarts_total", "Pipeline task restarts after unexpected failure", ["task"]
+)
+LLM_TOKENS = Counter(
+    "argus_llm_tokens_total", "LLM token usage (enrichment)", ["direction"]
+)
+LLM_FAILURES = Counter("argus_llm_failures_total", "LLM extraction failures/fallbacks")

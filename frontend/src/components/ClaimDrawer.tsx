@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import {
   STATUS_COLOR,
@@ -23,11 +23,61 @@ function ago(iso: string | null): string {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-/** Right-side drawer with the full public evidence trail for one claim. */
+/** Selector for elements that may take a Tab stop inside the dialog. */
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Right-side modal drawer with the full public evidence trail for one claim. */
 export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
   const [detail, setDetail] = useState<ClaimDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviewer, setReviewer] = useState("");
+  const [note, setNote] = useState("");
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // Modal semantics: focus moves into the dialog on open and returns to the
+  // invoking element (the feed row) when it closes.
+  useEffect(() => {
+    const previous =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeBtnRef.current?.focus();
+    return () => previous?.focus();
+  }, []);
+
+  // Escape closes; Tab is trapped inside the dialog.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (!(active instanceof Node) || !root.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [onClose]);
 
   useEffect(() => {
     let alive = true;
@@ -46,7 +96,7 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
     if (!detail || busy) return;
     setBusy(true);
     try {
-      await api.review(detail.claim_id, decision);
+      await api.review(detail.claim_id, decision, note, reviewer.trim() || "ops");
       onActed(detail.claim_id, decision);
     } catch (e) {
       setError((e as Error).message);
@@ -56,16 +106,27 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
   };
 
   return (
-    <div className="drawer">
+    <div
+      ref={dialogRef}
+      className="drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="claim-drawer-title"
+    >
       <div className="drawer-head">
-        <span className="drawer-icon">{detail ? TYPE_ICON[detail.claim_type] : "…"}</span>
+        <span className="drawer-icon" aria-hidden="true">
+          {detail ? (TYPE_ICON[detail.claim_type] ?? "❓") : "…"}
+        </span>
         <div className="drawer-title">
-          <div className="drawer-name">
+          <h2 className="drawer-name" id="claim-drawer-title">
             {detail ? `${detail.claim_type} · ${detail.geohash}` : claimId}
-          </div>
+          </h2>
           {detail && (
             <div className="drawer-sub">
-              <span className="status-chip" style={{ borderColor: STATUS_COLOR[detail.status] }}>
+              <span
+                className="status-chip"
+                style={{ borderColor: STATUS_COLOR[detail.status] ?? "#94a3b8" }}
+              >
                 {detail.status}
               </span>
               <span>score {(detail.verification_score * 100).toFixed(0)}%</span>
@@ -73,12 +134,19 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
             </div>
           )}
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} title="Close">
+        <button
+          ref={closeBtnRef}
+          type="button"
+          className="icon-btn"
+          onClick={onClose}
+          aria-label="Close details"
+          title="Close details"
+        >
           ✕
         </button>
       </div>
 
-      {error && <div className="drawer-error">{error}</div>}
+      {error && <div className="drawer-error" role="alert">{error}</div>}
       {!detail && !error && <div className="drawer-loading">loading evidence trail…</div>}
 
       {detail && (
@@ -114,6 +182,8 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
             </div>
           </dl>
 
+          <p className="drawer-hint">Verified ≥70% with ≥2 independent modalities</p>
+
           {detail.critic_flags.length > 0 && (
             <Section title={`critic flags (${detail.critic_flags.length})`}>
               {detail.critic_flags.map((f, i) => (
@@ -125,6 +195,7 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
                   )}
                 </div>
               ))}
+              <p className="section-hint">Each contradiction multiplies the score by 0.85</p>
             </Section>
           )}
 
@@ -174,14 +245,43 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
           )}
 
           {detail.status === "escalated" && (
-            <div className="drawer-actions">
-              <button type="button" className="btn confirm" disabled={busy} onClick={() => act("confirm")}>
-                ✓ Confirm
-              </button>
-              <button type="button" className="btn reject" disabled={busy} onClick={() => act("reject")}>
-                ✕ Reject
-              </button>
-            </div>
+            <>
+              <div className="drawer-actions">
+                <button
+                  type="button"
+                  className="btn confirm"
+                  disabled={busy}
+                  onClick={() => act("confirm")}
+                >
+                  ✓ Confirm
+                </button>
+                <button
+                  type="button"
+                  className="btn reject"
+                  disabled={busy}
+                  onClick={() => act("reject")}
+                >
+                  ✕ Reject
+                </button>
+              </div>
+              <div className="review-form">
+                <input
+                  value={reviewer}
+                  placeholder="your name"
+                  aria-label="Reviewer name"
+                  maxLength={120}
+                  onChange={(e) => setReviewer(e.target.value)}
+                />
+                <textarea
+                  value={note}
+                  aria-label="Review note"
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="optional note for the audit trail"
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+            </>
           )}
         </div>
       )}

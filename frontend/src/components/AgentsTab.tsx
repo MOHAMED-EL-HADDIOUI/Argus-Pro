@@ -16,7 +16,10 @@ export default function AgentsTab({ trust }: { trust: TrustScore[] }) {
         <div key={`${r.agent_id}:${r.claim_type}`} className="agent-row">
           <div className="agent-id">{r.agent_id}</div>
           <div className="agent-type">{r.claim_type}</div>
-          <div className="weight-bar">
+          <div
+            className="weight-bar"
+            title="Trust weight — red: low (< 0.35), green: high (> 0.7)"
+          >
             <div
               className="weight-fill"
               style={{ width: `${Math.min(100, r.weight * 100)}%` }}

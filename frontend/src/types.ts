@@ -3,7 +3,12 @@
 export type ClaimStatus = "pending" | "verified" | "rejected" | "escalated";
 export type ClaimType = "earthquake" | "flood" | "fire" | "storm" | "other";
 export type Tab = "feed" | "queue" | "agents";
-export type ConnState = "live" | "polling" | "offline";
+
+/**
+ * Connection health of the live feed. "stale" is terminal-ish: polling keeps
+ * running at 10 s, but every transport is failing so data may be outdated.
+ */
+export type ConnState = "live" | "polling" | "stale" | "offline";
 
 export interface PlanItem {
   action?: string;
@@ -104,9 +109,24 @@ export const TYPE_ICON: Record<ClaimType, string> = {
   other: "📍",
 };
 
-export const STATUS_COLOR: Record<ClaimStatus, string> = {
+/** Canonical status palette — single source of truth for dots, chips, legend. */
+export const STATUS_HEX: Record<ClaimStatus, string> = {
   verified: "#22c55e",
   pending: "#eab308",
   escalated: "#f97316",
   rejected: "#64748b",
+};
+
+/** Alias kept for existing call sites; both names share one table. */
+export const STATUS_COLOR = STATUS_HEX;
+
+/**
+ * Marker-stroke palette — higher-contrast hues so status stays readable even
+ * when fill opacity alone is ambiguous against the dark basemap.
+ */
+export const STATUS_STROKE: Record<ClaimStatus, string> = {
+  verified: "#22c55e",
+  pending: "#f59e0b",
+  escalated: "#f97316",
+  rejected: "#ef4444",
 };

@@ -30,7 +30,9 @@ def make_settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    return make_settings(tmp_path)
+    s = make_settings(tmp_path)
+    s.api.allow_open_writes = True  # API tests exercise write endpoints like a dev deployment
+    return s
 
 
 @pytest.fixture
