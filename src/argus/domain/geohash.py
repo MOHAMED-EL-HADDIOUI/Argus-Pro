@@ -95,13 +95,28 @@ def center(geohash: str) -> tuple[float, float]:
 def adjacent(geohash: str, direction: str) -> str:
     """Return the neighbouring cell in direction n/s/e/w."""
     table = {
-        "n": {"even": "p0r21436x8zb9dcf5h7kjnmqesgutwvy", "odd": "bc01fg45238967deuvhjyznpkmstqrwx"},
-        "s": {"even": "14365h7k9dcfesgujnmqp0r2twvyx8zb", "odd": "238967debc01fg45kmstqrwxuvhjyznp"},
-        "e": {"even": "bc01fg45238967deuvhjyznpkmstqrwx", "odd": "p0r21436x8zb9dcf5h7kjnmqesgutwvy"},
-        "w": {"even": "238967debc01fg45kmstqrwxuvhjyznp", "odd": "14365h7k9dcfesgujnmqp0r2twvyx8zb"},
+        "n": {
+            "even": "p0r21436x8zb9dcf5h7kjnmqesgutwvy",
+            "odd": "bc01fg45238967deuvhjyznpkmstqrwx",
+        },
+        "s": {
+            "even": "14365h7k9dcfesgujnmqp0r2twvyx8zb",
+            "odd": "238967debc01fg45kmstqrwxuvhjyznp",
+        },
+        "e": {
+            "even": "bc01fg45238967deuvhjyznpkmstqrwx",
+            "odd": "p0r21436x8zb9dcf5h7kjnmqesgutwvy",
+        },
+        "w": {
+            "even": "238967debc01fg45kmstqrwxuvhjyznp",
+            "odd": "14365h7k9dcfesgujnmqp0r2twvyx8zb",
+        },
     }
     borders = {
-        "n": "prxz", "s": "028b", "e": "bcfguvyz", "w": "0145hjnp",
+        "n": "prxz",
+        "s": "028b",
+        "e": "bcfguvyz",
+        "w": "0145hjnp",
     }
     geohash = geohash.lower()
     if not geohash:

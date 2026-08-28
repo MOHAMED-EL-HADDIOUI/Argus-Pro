@@ -47,7 +47,9 @@ class VerificationMesh:
         anchor exists, otherwise attach to the nearest same-type claim.
         """
         v = self.settings.verification
-        window = timedelta(minutes=max(2 * v.pending_ttl_minutes / 60, v.contradiction_window_minutes) + 15)
+        window = timedelta(
+            minutes=max(2 * v.pending_ttl_minutes / 60, v.contradiction_window_minutes) + 15
+        )
         candidates = await self.repo.claims_nearby(
             obs.claim_type.value,
             obs.location,
@@ -62,8 +64,10 @@ class VerificationMesh:
     async def on_observation(self, obs: Observation) -> Claim:
         """Fold one observation into its claim and re-run verification."""
         anchor = await self._find_anchor(obs)
-        cid = anchor.claim_id if anchor else compute_claim_id(
-            obs.claim_type.value, obs.location.geohash, obs.timestamp
+        cid = (
+            anchor.claim_id
+            if anchor
+            else compute_claim_id(obs.claim_type.value, obs.location.geohash, obs.timestamp)
         )
         claim = anchor or await self.repo.get_claim(cid)
         if claim is None:
@@ -80,8 +84,14 @@ class VerificationMesh:
         await self.repo.add_observation(obs, claim_id=cid)
 
         await self.repo.append_trace(
-            agent_id=obs.agent_id, stage="perceive", claim_id=cid,
-            detail={"summary": obs.summary, "confidence": obs.confidence, "modality": obs.modality.value},
+            agent_id=obs.agent_id,
+            stage="perceive",
+            claim_id=cid,
+            detail={
+                "summary": obs.summary,
+                "confidence": obs.confidence,
+                "modality": obs.modality.value,
+            },
         )
         await self._reverify(claim)
         return claim
@@ -112,7 +122,9 @@ class VerificationMesh:
         effective = penalized if penalized is not None else claim.verification_score
         return effective, penalized, flags
 
-    def _next_decision(self, claim: Claim, effective: float, flags: list, previous: ClaimStatus) -> Decision:
+    def _next_decision(
+        self, claim: Claim, effective: float, flags: list, previous: ClaimStatus
+    ) -> Decision:
         v = self.settings.verification
         lonely = len(claim.modalities) < v.min_modalities
         if lonely and not flags and previous != ClaimStatus.REJECTED:
@@ -153,15 +165,25 @@ class VerificationMesh:
         await self.repo.upsert_claim(claim)
         await self._publish_claim(claim, decision.reason, transition=transition)
         await self.repo.append_trace(
-            agent_id=self.critic.agent_id, stage="verify", claim_id=claim.claim_id,
+            agent_id=self.critic.agent_id,
+            stage="verify",
+            claim_id=claim.claim_id,
             detail={
-                "score": score, "penalized": penalized, "modalities": sorted(m.value for m in claim.modalities),
-                "status": decision.status.value, "reason": decision.reason, "flags": [f.type for f in flags],
+                "score": score,
+                "penalized": penalized,
+                "modalities": sorted(m.value for m in claim.modalities),
+                "status": decision.status.value,
+                "reason": decision.reason,
+                "flags": [f.type for f in flags],
             },
         )
         self.log.info(
             "claim %s [%s] -> %s (score %.3f, %d modalities)",
-            claim.claim_id, claim.claim_type.value, decision.status.value, effective, len(claim.modalities),
+            claim.claim_id,
+            claim.claim_type.value,
+            decision.status.value,
+            effective,
+            len(claim.modalities),
         )
         return claim
 
@@ -180,7 +202,9 @@ class VerificationMesh:
             CLAIMS_STATUS.labels(status=claim.status.value, claim_type=claim.claim_type.value).inc()
 
     # -- human review ------------------------------------------------------
-    async def submit_review(self, claim_id: str, reviewer: str, decision: str, note: str = "") -> Claim | None:
+    async def submit_review(
+        self, claim_id: str, reviewer: str, decision: str, note: str = ""
+    ) -> Claim | None:
         """Apply a human decision; resolves escalated claims and updates trust."""
         claim = await self.repo.get_claim(claim_id)
         if claim is None or decision not in ("confirm", "reject"):
@@ -193,7 +217,9 @@ class VerificationMesh:
         await self.repo.upsert_claim(claim)
         await self._publish_claim(claim, f"human review: {decision}")
         await self.repo.append_trace(
-            agent_id="HumanReview", stage="verify", claim_id=claim_id,
+            agent_id="HumanReview",
+            stage="verify",
+            claim_id=claim_id,
             detail={"reviewer": reviewer, "decision": decision, "note": note},
         )
         return claim

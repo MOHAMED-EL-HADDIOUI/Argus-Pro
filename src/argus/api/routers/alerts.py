@@ -28,4 +28,8 @@ async def subscribe(body: WebhookSubscribe, pipeline: Pipeline = Depends(get_pip
         claim_types=body.claim_types,
         min_severity=body.min_severity,
     )
-    return {"ok": True, "webhook_id": hook_id, "note": "payloads signed with X-Argus-Signature (HMAC-SHA256)"}
+    return {
+        "ok": True,
+        "webhook_id": hook_id,
+        "note": "payloads signed with X-Argus-Signature (HMAC-SHA256)",
+    }

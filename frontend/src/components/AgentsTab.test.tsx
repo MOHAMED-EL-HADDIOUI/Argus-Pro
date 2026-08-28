@@ -28,4 +28,11 @@ describe("AgentsTab", () => {
     const low = document.querySelector('[data-low]');
     expect(low).not.toBeNull();
   });
+
+  it("renders a sparkline from session history, placeholder without", () => {
+    render(<AgentsTab trust={trust} history={{ "seismic:earthquake": [0.5, 0.7, 0.9] }} />);
+    expect(screen.getByLabelText("trust trend: 0.50 → 0.90")).toBeInTheDocument();
+    // social has no recorded history yet
+    expect(screen.getByLabelText("not enough history yet")).toBeInTheDocument();
+  });
 });

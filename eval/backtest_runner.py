@@ -77,9 +77,7 @@ class BacktestRunner:
         thresholds = load_thresholds(dataset_dir)
         reasons: list[str] = []
         if report.precision < thresholds.get("min_precision", 0.8):
-            reasons.append(
-                f"precision {report.precision:.3f} < gate {thresholds['min_precision']}"
-            )
+            reasons.append(f"precision {report.precision:.3f} < gate {thresholds['min_precision']}")
         if report.recall < thresholds.get("min_recall", 0.6):
             reasons.append(f"recall {report.recall:.3f} < gate {thresholds['min_recall']}")
         report.gate_reasons = reasons

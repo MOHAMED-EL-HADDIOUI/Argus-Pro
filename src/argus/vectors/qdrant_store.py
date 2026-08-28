@@ -54,7 +54,9 @@ class QdrantDedup:
         from qdrant_client import models
 
         vector = _embed(text)
-        hits = await self._client.search(collection_name=self._collection, query_vector=vector, limit=1)
+        hits = await self._client.search(
+            collection_name=self._collection, query_vector=vector, limit=1
+        )
         if hits and hits[0].score >= self._threshold:
             return True, hits[0].id
         from uuid import uuid4

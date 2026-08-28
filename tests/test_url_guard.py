@@ -60,7 +60,13 @@ async def test_unresolvable_host_rejected(monkeypatch):
 
 @pytest.mark.parametrize(
     ("ip", "blocked"),
-    [("8.8.8.8", False), ("100.64.0.7", True), ("224.0.0.1", True), ("fe80::1", True), ("2606:4700::1111", False)],
+    [
+        ("8.8.8.8", False),
+        ("100.64.0.7", True),
+        ("224.0.0.1", True),
+        ("fe80::1", True),
+        ("2606:4700::1111", False),
+    ],
 )
 def test_check_ip(ip, blocked):
     if blocked:

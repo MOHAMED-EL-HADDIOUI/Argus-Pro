@@ -28,17 +28,62 @@ from argus.vectors.dedup import DedupIndex
 _LEXICON: dict[str, list[str]] = {
     "earthquake": [r"\bearthquake\b", r"\bquake\b", r"\bshaking\b", r"\btremor\b", r"\btemblor\b"],
     "flood": [r"\bflood", r"\binundat", r"\bwater rising\b", r"\bunderwater\b", r"\bflash flood\b"],
-    "fire": [r"\bwildfire\b", r"\bfire\b", r"\bsmoke\b", r"\bflames\b", r"\bblaze\b", r"\bburning\b"],
-    "storm": [r"\bcyclone\b", r"\bhurricane\b", r"\btyphoon\b", r"\bstorm\b", r"\btornado\b", r"\bhigh winds\b"],
+    "fire": [
+        r"\bwildfire\b",
+        r"\bfire\b",
+        r"\bsmoke\b",
+        r"\bflames\b",
+        r"\bblaze\b",
+        r"\bburning\b",
+    ],
+    "storm": [
+        r"\bcyclone\b",
+        r"\bhurricane\b",
+        r"\btyphoon\b",
+        r"\bstorm\b",
+        r"\btornado\b",
+        r"\bhigh winds\b",
+    ],
 }
 
-_EYEWITNESS = [r"\bi saw\b", r"\bi witnessed\b", r"\bi felt\b", r"\bmy (house|street|building)\b", r"\bin front of me\b"]
-_SECONDHAND = [r"\breports?\b", r"\bhearing\b", r"\bheard\b", r"\bcousin\b", r"\bfriend\b", r"\bsaid\b", r"\baccording to\b"]
-_SPECULATION = [r"\brumor", r"\bunconfirmed\b", r"\bmight\b", r"\bmay have\b", r"\bpossibly\b", r"\balleged", r"\bunverified\b"]
+_EYEWITNESS = [
+    r"\bi saw\b",
+    r"\bi witnessed\b",
+    r"\bi felt\b",
+    r"\bmy (house|street|building)\b",
+    r"\bin front of me\b",
+]
+_SECONDHAND = [
+    r"\breports?\b",
+    r"\bhearing\b",
+    r"\bheard\b",
+    r"\bcousin\b",
+    r"\bfriend\b",
+    r"\bsaid\b",
+    r"\baccording to\b",
+]
+_SPECULATION = [
+    r"\brumor",
+    r"\bunconfirmed\b",
+    r"\bmight\b",
+    r"\bmay have\b",
+    r"\bpossibly\b",
+    r"\balleged",
+    r"\bunverified\b",
+]
 
-_NEGATIONS = [r"\bno (damage|injur|death|flood|fire|quake)\b", r"\bfake\b", r"\bhoax\b", r"\bfalse alarm\b"]
+_NEGATIONS = [
+    r"\bno (damage|injur|death|flood|fire|quake)\b",
+    r"\bfake\b",
+    r"\bhoax\b",
+    r"\bfalse alarm\b",
+]
 
-_SPEC_ORDER = [(Specificity.EYE_WITNESS, _EYEWITNESS), (Specificity.SPECULATION, _SPECULATION), (Specificity.SECONDHAND, _SECONDHAND)]
+_SPEC_ORDER = [
+    (Specificity.EYE_WITNESS, _EYEWITNESS),
+    (Specificity.SPECULATION, _SPECULATION),
+    (Specificity.SECONDHAND, _SECONDHAND),
+]
 
 
 def _negated(text_low: str) -> bool:
@@ -81,7 +126,7 @@ _SPEC_BASE: dict[Specificity, float] = {
 def social_confidence(specificity: Specificity, corroboration: int) -> float:
     """Specificity sets the base; independent corroboration in the same
     geohash/time window adds saturating increments."""
-    bonus = 0.08 * (1 - 0.5 ** corroboration)
+    bonus = 0.08 * (1 - 0.5**corroboration)
     return round(min(0.85, _SPEC_BASE[specificity] + bonus), 3)
 
 
@@ -130,7 +175,10 @@ class SocialSignalAgent(BaseAgent):
                 source_event_id=raw.event_id,
                 specificity=specificity,
                 severity=0.7 if specificity == Specificity.EYE_WITNESS else 0.5,
-                extras={"corroboration_count": corroboration, "place_name": p.get("place_name", "")},
+                extras={
+                    "corroboration_count": corroboration,
+                    "place_name": p.get("place_name", ""),
+                },
             )
         ]
 
@@ -143,9 +191,18 @@ class SocialSignalAgent(BaseAgent):
             )
             if result:
                 ct = str(result.get("claim_type", "none")).lower()
-                if result.get("is_crisis_relevant") and ct in {"flood", "earthquake", "fire", "storm"}:
+                if result.get("is_crisis_relevant") and ct in {
+                    "flood",
+                    "earthquake",
+                    "fire",
+                    "storm",
+                }:
                     spec = str(result.get("specificity", "speculation"))
-                    spec = spec if spec in ("eyewitness", "secondhand", "speculation") else "speculation"
+                    spec = (
+                        spec
+                        if spec in ("eyewitness", "secondhand", "speculation")
+                        else "speculation"
+                    )
                     return ct, Specificity(spec), str(result.get("summary", text[:200]))
                 return None
         return deterministic_extract(text)

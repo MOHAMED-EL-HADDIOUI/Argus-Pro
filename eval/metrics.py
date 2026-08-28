@@ -95,7 +95,10 @@ class EvalReport:
 
 
 def match_claims(
-    verified: list[Claim], ground_truth: list[GroundTruthEvent], *, max_distance_km: float = 50.0,
+    verified: list[Claim],
+    ground_truth: list[GroundTruthEvent],
+    *,
+    max_distance_km: float = 50.0,
     max_time_hours: float = 2.0,
 ) -> tuple[list[Match], list[str], list[str]]:
     """Greedy best-match pairing by (distance + time) cost."""

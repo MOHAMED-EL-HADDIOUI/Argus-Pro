@@ -1,4 +1,4 @@
-import type { Claim, ClaimDetail, ConnState, Health, TrustScore } from "./types";
+import type { Claim, ClaimDetail, ConnState, Evidence, Health, TrustScore } from "./types";
 
 const BASE: string = import.meta.env.VITE_ARGUS_API ?? "/api";
 
@@ -17,6 +17,8 @@ export const api = {
   },
 
   claim: (id: string): Promise<ClaimDetail> => get<ClaimDetail>(`/claims/${id}`),
+
+  evidence: (id: string): Promise<Evidence> => get<Evidence>(`/claims/${id}/evidence`),
 
   trust: (): Promise<{ trust_scores: TrustScore[] }> => get("/agents/trust"),
 

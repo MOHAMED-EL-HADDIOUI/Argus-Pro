@@ -10,7 +10,9 @@ def today() -> str:
 
 
 async def test_write_and_read_roundtrip(lake):
-    ref = lake.write("raw_seismic", [{"event_id": "e1", "mag": 5.1}, {"event_id": "e2", "mag": 4.3}])
+    ref = lake.write(
+        "raw_seismic", [{"event_id": "e1", "mag": 5.1}, {"event_id": "e2", "mag": 4.3}]
+    )
     assert ref.startswith("lake://raw_seismic/year=")
     records = lake.read_topic_day("raw_seismic", today())
     assert sorted(r["event_id"] for r in records) == ["e1", "e2"]

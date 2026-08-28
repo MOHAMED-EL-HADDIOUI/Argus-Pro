@@ -39,7 +39,9 @@ class CriticAgent:
     def __init__(self, settings: VerificationSettings) -> None:
         self.settings = settings
 
-    def _contradiction_penalty(self, claim: Claim, siblings: list[Claim], flags: list[CriticFlag]) -> float:
+    def _contradiction_penalty(
+        self, claim: Claim, siblings: list[Claim], flags: list[CriticFlag]
+    ) -> float:
         """Multiply the penalty for each sibling claim of a contradictory type."""
         penalty = 1.0
         for sibling in siblings:
@@ -90,7 +92,9 @@ class CriticAgent:
         )
         return 0.8
 
-    def evaluate(self, claim: Claim, siblings: list[Claim]) -> tuple[float | None, list[CriticFlag]]:
+    def evaluate(
+        self, claim: Claim, siblings: list[Claim]
+    ) -> tuple[float | None, list[CriticFlag]]:
         """Returns (penalized_score_or_None, flags). None = no penalty."""
         flags: list[CriticFlag] = []
         penalty = self._contradiction_penalty(claim, siblings, flags)

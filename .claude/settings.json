@@ -1,10 +1,11 @@
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "https://openrouter.ai/api",
-    "ANTHROPIC_AUTH_TOKEN": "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",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "z-ai/glm-5.2:free",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "stealth/ox-alpha",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "z-ai/glm-5.2:free"
+    "ANTHROPIC_BASE_URL": "https://api.tokenrouter.com",
+    "ANTHROPIC_AUTH_TOKEN": "sk-ePPttek8IHR45FqYMEmrdpSoxqrQsunhAwEic0SYkeAjeaOG",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "z-ai/glm-5.3-free",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "qwen/qwen3.8-max-free",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen/qwen3.8-max-free",
+    "CLAUDE_CODE_EFFORT_LEVEL": "medium"
   },
-  "model": "stealth/ox-alpha"
+  "model": "qwen/qwen3.8-max-free"
 }

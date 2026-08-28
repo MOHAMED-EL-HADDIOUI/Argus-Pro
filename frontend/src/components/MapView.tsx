@@ -18,10 +18,16 @@ interface Props {
   claims: Claim[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  theme?: "dark" | "light";
 }
 
-/** deck.gl scatterplot over a free CARTO dark basemap (no API key). */
-export default function MapView({ claims, selectedId, onSelect }: Props) {
+const STYLES = {
+  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+} as const;
+
+/** deck.gl scatterplot over a free CARTO basemap (no API key) — adapts to theme. */
+export default function MapView({ claims, selectedId, onSelect, theme = "dark" }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
@@ -32,30 +38,45 @@ export default function MapView({ claims, selectedId, onSelect }: Props) {
   const fit = useCallback((cs: Claim[]) => {
     const map = mapRef.current;
     if (!map || cs.length === 0) return;
+    const valid = cs.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon));
+    if (valid.length === 0) return;
     let latMin = Infinity;
     let latMax = -Infinity;
     let lonMin = Infinity;
     let lonMax = -Infinity;
-    for (const c of cs) {
+    for (const c of valid) {
       latMin = Math.min(latMin, c.lat);
       latMax = Math.max(latMax, c.lat);
       lonMin = Math.min(lonMin, c.lon);
       lonMax = Math.max(lonMax, c.lon);
     }
-    map.fitBounds(
-      [
-        [lonMin, latMin],
-        [lonMax, latMax],
-      ],
-      { padding: 80, maxZoom: 9, duration: 600 },
-    );
+    if (!Number.isFinite(latMin) || !Number.isFinite(lonMin) || !Number.isFinite(latMax) || !Number.isFinite(lonMax)) return;
+    // Degenerate single-point bounds → nudge so fitBounds doesn't produce NaN camera.
+    if (latMin === latMax && lonMin === lonMax) {
+      const d = 0.05;
+      latMin -= d;
+      latMax += d;
+      lonMin -= d;
+      lonMax += d;
+    }
+    try {
+      map.fitBounds(
+        [
+          [lonMin, latMin],
+          [lonMax, latMax],
+        ],
+        { padding: 80, maxZoom: 9, duration: 600 },
+      );
+    } catch {
+      // Invalid bounds (e.g. transient NaN during HMR) — ignore, next fit will retry.
+    }
   }, []);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+      style: STYLES[theme],
       center: [10, 28],
       zoom: 2.4,
       attributionControl: { compact: true },
@@ -71,7 +92,7 @@ export default function MapView({ claims, selectedId, onSelect }: Props) {
       overlayRef.current = null;
       fittedRef.current = false;
     };
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     const overlay = overlayRef.current;

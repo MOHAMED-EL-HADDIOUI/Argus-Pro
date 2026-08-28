@@ -82,9 +82,11 @@ def simulate_fire(
     }
 
 
-def simulate_flood(origin_lat: float, origin_lon: float, rain_1h_mm: float = 30.0, hours: float = 3.0) -> dict:
+def simulate_flood(
+    origin_lat: float, origin_lon: float, rain_1h_mm: float = 30.0, hours: float = 3.0
+) -> dict:
     """Radial flood growth: radius grows with rainfall, saturating in time."""
-    radius_km = min(8.0, (rain_1h_mm / 20.0) * (1 - 2.718 ** -hours) * 4.0)
+    radius_km = min(8.0, (rain_1h_mm / 20.0) * (1 - 2.718**-hours) * 4.0)
     return {
         "kind": "flood",
         "horizon_hours": hours,

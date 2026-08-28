@@ -20,7 +20,8 @@ VERIFICATION_LATENCY = Histogram(
     buckets=(1, 5, 10, 30, 60, 120, 300, 600, 1800, 3600),
 )
 CONSENSUS_SCORE = Histogram(
-    "argus_consensus_score", "Distribution of consensus scores at decision time",
+    "argus_consensus_score",
+    "Distribution of consensus scores at decision time",
     buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1.0),
 )
 AGENT_TRUST = Gauge("argus_agent_trust", "Current trust score", ["agent", "claim_type"])
@@ -28,9 +29,12 @@ BUS_PUBLISHED = Counter("argus_bus_published_total", "Messages published per top
 BUS_CONSUMED = Counter("argus_bus_consumed_total", "Messages consumed per topic", ["topic"])
 ALERTS_DISPATCHED = Counter("argus_alerts_dispatched_total", "Alerts dispatched", ["channel"])
 ALERT_FAILURES = Counter("argus_alert_failures_total", "Alert dispatch failures", ["channel"])
-CONNECTOR_FAILURES = Counter("argus_connector_failures_total", "Connector fetch failures", ["source"])
+CONNECTOR_FAILURES = Counter(
+    "argus_connector_failures_total", "Connector fetch failures", ["source"]
+)
 CIRCUIT_STATE = Gauge(
-    "argus_connector_circuit_state", "Circuit breaker state per connector (0 closed 1 open)",
+    "argus_connector_circuit_state",
+    "Circuit breaker state per connector (0 closed 1 open)",
     ["source"],
 )
 INGEST_LAG = Gauge(
@@ -40,7 +44,5 @@ WS_CONNECTIONS = Gauge("argus_ws_connections", "Active WebSocket dashboard conne
 TASK_RESTARTS = Counter(
     "argus_task_restarts_total", "Pipeline task restarts after unexpected failure", ["task"]
 )
-LLM_TOKENS = Counter(
-    "argus_llm_tokens_total", "LLM token usage (enrichment)", ["direction"]
-)
+LLM_TOKENS = Counter("argus_llm_tokens_total", "LLM token usage (enrichment)", ["direction"])
 LLM_FAILURES = Counter("argus_llm_failures_total", "LLM extraction failures/fallbacks")

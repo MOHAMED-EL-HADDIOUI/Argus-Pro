@@ -17,7 +17,13 @@ logger = logging.getLogger(__name__)
 
 
 class KafkaEventBus:
-    def __init__(self, bootstrap: str, group: str = "argus", producer: Any | None = None, consumer_cls: Any | None = None) -> None:
+    def __init__(
+        self,
+        bootstrap: str,
+        group: str = "argus",
+        producer: Any | None = None,
+        consumer_cls: Any | None = None,
+    ) -> None:
         if producer is None or consumer_cls is None:
             try:
                 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
@@ -54,7 +60,9 @@ class KafkaEventBus:
             try:
                 async for record in consumer:
                     yield Message(
-                        topic=record.topic, key=(record.key or b"").decode(), value=decode_value(record.value)
+                        topic=record.topic,
+                        key=(record.key or b"").decode(),
+                        value=decode_value(record.value),
                     )
             finally:
                 await consumer.stop()

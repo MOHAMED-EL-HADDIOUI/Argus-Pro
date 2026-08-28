@@ -62,7 +62,7 @@ export interface Observation {
 export interface TraceSpan {
   agent_id: string;
   stage: string;
-  detail: string;
+  detail: string | Record<string, unknown>;
   ts: string;
 }
 
@@ -82,6 +82,38 @@ export interface ClaimDetail extends Claim {
   alerts_sent: string[];
   verified_at: string | null;
   traces: TraceSpan[];
+}
+
+/** Observation as annotated by GET /claims/{id}/evidence — trust weight and
+ *  contribution (trust × confidence) are computed server-side at review time. */
+export interface EvidenceObservation extends Observation {
+  trust_weight: number;
+  contribution: number;
+}
+
+export interface EvidenceTrace {
+  ts: string;
+  agent_id: string;
+  stage: string;
+  detail: string | Record<string, unknown>;
+}
+
+/** Shape of GET /claims/{id}/evidence — the public proof trail. */
+export interface Evidence {
+  claim_id: string;
+  claim_type: ClaimType;
+  status: ClaimStatus;
+  verification_score: number;
+  penalized_score: number;
+  effective_score: number;
+  modalities: string[];
+  summary: string;
+  critic_flags: CriticFlag[];
+  human_review: HumanReview | null;
+  alerts_sent: string[];
+  verified_at: string | null;
+  observations: EvidenceObservation[];
+  timeline: EvidenceTrace[];
 }
 
 export interface TrustScore {

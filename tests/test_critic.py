@@ -71,9 +71,13 @@ def test_speculation_only_claim_penalized():
     claim = base_claim("earthquake")
     claim.supporting_observations = [
         ObservationRef(
-            observation_id="o1", agent_id="SocialSignalAgent-v1", modality="social",
-            confidence=0.5, timestamp=datetime.now(UTC),
-            summary="rumor of a big quake", specificity="speculation",
+            observation_id="o1",
+            agent_id="SocialSignalAgent-v1",
+            modality="social",
+            confidence=0.5,
+            timestamp=datetime.now(UTC),
+            summary="rumor of a big quake",
+            specificity="speculation",
         )
     ]
     penalized, flags = C.evaluate(claim, siblings=[])

@@ -13,9 +13,11 @@ from argus.vectors.qdrant_store import QdrantDedup, _embed
 
 # -- qdrant -------------------------------------------------------------------
 
+
 @pytest.fixture
 def qdrant_models(monkeypatch):
     """Stub the qdrant_client package + its `models` submodule (optional extra)."""
+
     class Point:
         def __init__(self, id, vector, payload):
             self.id, self.vector, self.payload = id, vector, payload
@@ -160,7 +162,9 @@ class FakeConsumerCls:
 
 async def test_kafka_publish_subscribe_roundtrip():
     producer = FakeProducer()
-    consumer_cls = FakeConsumerCls([FakeRecord("claims.verified", b"k1", encode_message_pub({"claim_id": "k1"}))])
+    consumer_cls = FakeConsumerCls(
+        [FakeRecord("claims.verified", b"k1", encode_message_pub({"claim_id": "k1"}))]
+    )
     bus = KafkaEventBus("localhost:9092", producer=producer, consumer_cls=consumer_cls)
     await bus.start()
     await bus.publish("claims.verified", "k1", {"claim_id": "k1"})
@@ -179,7 +183,9 @@ async def test_kafka_publish_subscribe_roundtrip():
 
 async def test_kafka_close_stops_consumers_then_producer():
     producer = FakeProducer()
-    consumer_cls = FakeConsumerCls([FakeRecord("t", b"k", b"{}")])  # one record: consumer suspends mid-stream
+    consumer_cls = FakeConsumerCls(
+        [FakeRecord("t", b"k", b"{}")]
+    )  # one record: consumer suspends mid-stream
     bus = KafkaEventBus("b", producer=producer, consumer_cls=consumer_cls)
     gen = bus.subscribe(["t"])
     await gen.asend(None)  # build + start the consumer, suspended at the yield
@@ -199,7 +205,9 @@ async def test_kafka_close_survives_consumer_failure():
         def __call__(self, *topics, **kwargs):
             return BrokenConsumer(self._records)
 
-    bus = KafkaEventBus("b", producer=producer, consumer_cls=BrokenCls([FakeRecord("t", b"k", b"{}")]))
+    bus = KafkaEventBus(
+        "b", producer=producer, consumer_cls=BrokenCls([FakeRecord("t", b"k", b"{}")])
+    )
     gen = bus.subscribe(["t"])
     await gen.asend(None)  # one broken consumer now registered, suspended mid-stream
     await bus.close()  # must not raise

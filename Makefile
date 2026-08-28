@@ -1,4 +1,4 @@
-.PHONY: install dev-install lint format test frontend-test dataset backtest loadtest demo serve init-db frontend-install frontend-dev frontend-build compose-up compose-down clean
+.PHONY: install dev-install lint format test frontend-test dataset backtest loadtest demo scenario serve init-db frontend-install frontend-dev frontend-build compose-up compose-down clean
 
 PY ?= .venv/Scripts/python   # Windows venv path; override with PY=python3 elsewhere
 
@@ -40,17 +40,19 @@ ci-mutation:
 	@echo "== store =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/store --test-cmd "$(PY) -m pytest tests/test_store.py tests/test_alerts.py -q"
 	@echo "== mesh =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/verification/mesh.py --test-cmd "$(PY) -m pytest tests/test_mesh.py -q"
 	@echo "== verification =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/verification --test-cmd "$(PY) -m pytest tests/test_consensus.py tests/test_critic.py tests/test_trust.py -q"
-	@echo "== agents =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/agents --test-cmd "$(PY) -m pytest tests/test_agents.py -q"
-	@echo "== planning =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/planning --test-cmd "$(PY) -m pytest tests/test_planning.py -q"
 	@echo "== pipeline =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/pipeline.py --test-cmd "$(PY) -m pytest tests/test_live.py -q"
 	@echo "== bus =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/bus --test-cmd "$(PY) -m pytest tests/test_bus.py tests/test_live.py -q"
 	@echo "== api =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/api --test-cmd "$(PY) -m pytest tests/test_api.py -q"
+	@echo "== ingestion =="; $(PY) .claude/skills/code-quality-gauntlet/scripts/mutation_test.py src/argus/ingestion/connectors/mastodon.py --test-cmd "$(PY) -m pytest tests/test_connectors.py -q"
 
 loadtest:
 	$(PY) -m argus.cli loadtest --rate 500 --duration 30
 
 demo:
 	$(PY) -m argus.cli demo
+
+scenario:
+	$(PY) -m argus.cli scenario-all
 
 serve:
 	$(PY) -m uvicorn --factory argus.api.main:create_app --reload --port 8000

@@ -14,7 +14,7 @@ import logging
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from argus.agents.perception import (
     NewsAgent,
@@ -40,6 +40,9 @@ from argus.planning.simulation import SimulationAgent
 from argus.store.db import Database
 from argus.store.repo import Repository
 from argus.verification.mesh import VerificationMesh
+
+if TYPE_CHECKING:
+    from argus.verification.trust import TrustScorer
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +77,11 @@ class Pipeline:
             self._repo = Repository(self.db.sessions)
         return self._repo
 
+    @property
+    def trust(self) -> TrustScorer:
+        """Trust scorer facade (owned by the mesh) for read-only weight lookups."""
+        return self.mesh.trust
+
     async def setup(self) -> None:
         await self.db.init()
         if hasattr(self.bus, "start"):
@@ -106,7 +114,9 @@ class Pipeline:
         spawn("mesh", self._run_mesh)
         spawn("alerts", self._run_alerts)
         spawn("maintenance", self._maintenance_loop)
-        logger.info("pipeline live: %d connectors, %d agents", len(self.connectors), len(self.agents))
+        logger.info(
+            "pipeline live: %d connectors, %d agents", len(self.connectors), len(self.agents)
+        )
         await asyncio.Event().wait()  # run until cancelled
 
     async def _supervise(self, name: str, factory: Callable[[], Coroutine[Any, Any, None]]) -> None:
@@ -131,7 +141,11 @@ class Pipeline:
             await self.mesh.on_observation(obs)
 
         await run_consumer(
-            self.bus, [TOPICS.perception], f"{self.settings.bus.consumer_group}-mesh", handler, stop=self.stop
+            self.bus,
+            [TOPICS.perception],
+            f"{self.settings.bus.consumer_group}-mesh",
+            handler,
+            stop=self.stop,
         )
 
     async def _run_alerts(self) -> None:

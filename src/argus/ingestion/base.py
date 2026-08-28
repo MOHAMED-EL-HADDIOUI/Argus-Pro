@@ -86,7 +86,9 @@ class BaseConnector(ABC):
         self.settings = settings
         self.bus = bus
         self.lake = lake
-        self.breaker = CircuitBreaker(self.source, settings.ingest.breaker_failures, settings.ingest.breaker_cooldown_s)
+        self.breaker = CircuitBreaker(
+            self.source, settings.ingest.breaker_failures, settings.ingest.breaker_cooldown_s
+        )
         self._client: httpx.AsyncClient | None = None
 
     @classmethod
@@ -102,10 +104,14 @@ class BaseConnector(ABC):
     async def run(self, stop: asyncio.Event) -> None:
         """Poll forever until ``stop`` is set."""
         interval = self.settings.ingest.interval_seconds
-        async with httpx.AsyncClient(timeout=self.settings.ingest.http_timeout_s, follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            timeout=self.settings.ingest.http_timeout_s, follow_redirects=True
+        ) as client:
             while not stop.is_set():
                 if self.breaker.state == OPEN:
-                    await asyncio.wait_for(stop.wait(), timeout=min(5.0, self.breaker.cooldown_s / 4))
+                    await asyncio.wait_for(
+                        stop.wait(), timeout=min(5.0, self.breaker.cooldown_s / 4)
+                    )
                     continue
                 try:
                     events = await self._fetch_with_retry(client)

@@ -75,5 +75,9 @@ async def agent_trust(
     rows = [r for r in await pipeline.repo.all_trust() if r.agent_id == agent_id]
     if claim_type:
         rows = [r for r in rows if r.claim_type == claim_type]
-    scores = _trust_score_rows(rows) if rows else _default_scores(claim_type, pipeline.settings.verification.trust_default)
+    scores = (
+        _trust_score_rows(rows)
+        if rows
+        else _default_scores(claim_type, pipeline.settings.verification.trust_default)
+    )
     return {"agent_id": agent_id, "scores": scores}

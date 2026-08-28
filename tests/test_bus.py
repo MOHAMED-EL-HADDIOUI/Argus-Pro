@@ -67,9 +67,7 @@ async def test_handler_failure_routes_to_dlq(bus):
             break
 
     watcher = asyncio.create_task(watch_dlq())
-    task = asyncio.create_task(
-        run_consumer(bus, [TOPICS.raw_social], "g", bad_handler, stop=stop)
-    )
+    task = asyncio.create_task(run_consumer(bus, [TOPICS.raw_social], "g", bad_handler, stop=stop))
     await asyncio.sleep(0.05)
     await bus.publish(TOPICS.raw_social, "k", {"text": "x"})
     # give the consumer time to route to DLQ

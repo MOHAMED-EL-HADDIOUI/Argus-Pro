@@ -4,6 +4,8 @@ interface Props {
   claims: Claim[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** False when the mesh has produced no claims at all (vs. filters hiding them). */
+  hasAnyClaims?: boolean;
 }
 
 export function ago(iso: string): string {
@@ -15,9 +17,15 @@ export function ago(iso: string): string {
 }
 
 /** Reverse-chronological claim feed rows. */
-export default function Feed({ claims, selectedId, onSelect }: Props) {
+export default function Feed({ claims, selectedId, onSelect, hasAnyClaims = true }: Props) {
   if (claims.length === 0) {
-    return <div className="feed-empty">no claims match the current filters</div>;
+    return (
+      <div className="feed-empty">
+        {hasAnyClaims
+          ? "no claims match the current filters"
+          : "no claims yet — waiting for the first signals from the ingestion mesh"}
+      </div>
+    );
   }
   return (
     <div className="feed">

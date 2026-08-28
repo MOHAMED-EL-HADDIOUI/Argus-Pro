@@ -33,7 +33,9 @@ async def main() -> None:
         print(f"{r.claim_id[:4]} geo={r.geohash!r} status={r.status} lat={r.lat} lon={r.lon}")
     print("a.location:", a.location)
     print("b.location:", b.location)
-    hits = await repo.claims_in_window(a.location.geohash, __import__("datetime").timedelta(hours=1), ["verified", "pending"])
+    hits = await repo.claims_in_window(
+        a.location.geohash, __import__("datetime").timedelta(hours=1), ["verified", "pending"]
+    )
     print("hits:", [h.claim_id[:4] for h in hits])
     await db.close()
 

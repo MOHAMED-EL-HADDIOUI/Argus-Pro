@@ -33,7 +33,11 @@ class OpenWeatherConnector(BaseConnector):
         for city in self.settings.ingest.cities:
             resp = await client.get(
                 CURRENT_URL,
-                params={"q": city, "appid": self.settings.ingest.openweather_api_key, "units": "metric"},
+                params={
+                    "q": city,
+                    "appid": self.settings.ingest.openweather_api_key,
+                    "units": "metric",
+                },
             )
             if resp.status_code != 200:
                 logger.warning("[openweather] %s -> HTTP %d", city, resp.status_code)

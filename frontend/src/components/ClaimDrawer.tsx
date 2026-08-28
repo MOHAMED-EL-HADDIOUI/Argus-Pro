@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import {
   STATUS_COLOR,
@@ -131,6 +132,9 @@ export default function ClaimDrawer({ claimId, onClose, onActed }: Props) {
               </span>
               <span>score {(detail.verification_score * 100).toFixed(0)}%</span>
               <span>{ago(detail.last_updated)}</span>
+              <Link className="ev-link" to={`/claims/${detail.claim_id}`}>
+                full evidence trail ↗
+              </Link>
             </div>
           )}
         </div>
@@ -312,6 +316,30 @@ function ObservationRow({ obs }: { obs: Observation }) {
 }
 
 function TraceRow({ trace }: { trace: TraceSpan }) {
+  const detailText =
+    trace.detail == null
+      ? ""
+      : typeof trace.detail === "string"
+        ? trace.detail
+        : (() => {
+            try {
+              // Backend stores detail as a JSON object (e.g. {summary, confidence, modality}
+              // or {score, penalized, modalities, status, reason, flags}) — stringify for display.
+              const d = trace.detail as unknown;
+              if (d && typeof d === "object") {
+                // Prefer a short human line when the object has a known shape
+                if ("summary" in (d as Record<string, unknown>)) return String((d as Record<string, unknown>).summary ?? JSON.stringify(d));
+                if ("reason" in (d as Record<string, unknown>)) {
+                  const r = d as Record<string, unknown>;
+                  const flags = Array.isArray(r.flags) ? (r.flags as string[]).join(",") : "";
+                  return `${String(r.reason ?? "")}${flags ? ` · flags: ${flags}` : ""} · score ${r.score ?? "?"}${r.penalized != null ? `→${r.penalized}` : ""}`;
+                }
+              }
+              return JSON.stringify(d, null, 2);
+            } catch {
+              return String(trace.detail);
+            }
+          })();
   return (
     <div className="trace-row">
       <div className="trace-dot" data-stage={trace.stage} />
@@ -321,7 +349,7 @@ function TraceRow({ trace }: { trace: TraceSpan }) {
           <span className="trace-agent">{trace.agent_id}</span>
           <time>{new Date(trace.ts).toLocaleTimeString()}</time>
         </div>
-        <div className="trace-detail">{trace.detail}</div>
+        <div className="trace-detail">{detailText}</div>
       </div>
     </div>
   );

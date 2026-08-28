@@ -24,14 +24,20 @@ class NewsRssConnector(BaseConnector):
 
     async def fetch(self, client: httpx.AsyncClient) -> list[RawEvent]:
         events: list[RawEvent] = []
-        for feed_url in self.settings.ingest.feeds:
+        feeds = self.settings.ingest.feeds
+        failures: list[httpx.HTTPError] = []
+        for feed_url in feeds:
             try:
                 resp = await client.get(feed_url)
                 resp.raise_for_status()
                 events.extend(parse_feed(resp.text, "news_rss", feed_url))
             except httpx.HTTPError as exc:
+                # one dead feed must not kill the rest; total outage still
+                # raises so retry/backoff + circuit breaker can act on it
                 logger.warning("[news_rss] %s failed: %s", feed_url, exc)
-                raise
+                failures.append(exc)
+        if feeds and len(failures) == len(feeds):
+            raise failures[-1]
         return events
 
 
@@ -45,7 +51,9 @@ def parse_feed(xml_text: str, source: str, feed_url: str) -> list[RawEvent]:
             continue
         published = getattr(entry, "published", None)
         try:
-            occurred = parsedate_to_datetime(published).astimezone(UTC) if published else datetime.now(UTC)
+            occurred = (
+                parsedate_to_datetime(published).astimezone(UTC) if published else datetime.now(UTC)
+            )
         except (TypeError, ValueError):
             occurred = datetime.now(UTC)
         events.append(

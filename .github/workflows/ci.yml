@@ -82,6 +82,9 @@ jobs:
           - label: api
             target: src/argus/api
             tests: tests/test_api.py
+          - label: ingestion
+            target: src/argus/ingestion/connectors/mastodon.py
+            tests: tests/test_connectors.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

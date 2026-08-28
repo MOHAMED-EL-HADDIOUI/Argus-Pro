@@ -37,15 +37,30 @@ DATASET_DIR = Path(__file__).parent / "al_haouz_2023"
 
 # Eyewitness-style social templates (synthetic reconstructions)
 _SOCIAL = [
-    ("I felt violent shaking in Imlil, walls cracked, everyone ran outside #earthquake", "eyewitness", 0.9),
+    (
+        "I felt violent shaking in Imlil, walls cracked, everyone ran outside #earthquake",
+        "eyewitness",
+        0.9,
+    ),
     ("Just felt the building sway hard here in Asni — that was strong", "eyewitness", 0.85),
     ("Dust clouds rising over the High Atlas foothills after the shaking", "eyewitness", 0.7),
-    ("Hearing reports of collapsed houses near the epicenter, rescue teams moving", "secondhand", 0.6),
+    (
+        "Hearing reports of collapsed houses near the epicenter, rescue teams moving",
+        "secondhand",
+        0.6,
+    ),
     ("My family in Marrakesh says the old medina has damage", "secondhand", 0.55),
-    ("Rumors that a bigger one is coming — no official source, treat as speculation", "speculation", 0.2),
+    (
+        "Rumors that a bigger one is coming — no official source, treat as speculation",
+        "speculation",
+        0.2,
+    ),
 ]
 _NEWS = [
-    ("reuters.com", "Strong earthquake strikes Morocco's High Atlas near Marrakesh — significant damage reported"),
+    (
+        "reuters.com",
+        "Strong earthquake strikes Morocco's High Atlas near Marrakesh — significant damage reported",
+    ),
     ("afp.com", "Major quake hits Al Haouz province, Morocco; tremors felt across the region"),
     ("bbc.co.uk", "Morocco earthquake: rescue teams deploy to remote Atlas villages"),
     ("aljazeera.com", "Deadly earthquake strikes central Morocco, aftershocks continue"),
@@ -123,7 +138,9 @@ def synth_news(at: datetime, lat: float, lon: float, rng: random.Random) -> list
     ]
 
 
-def synth_official(at: datetime, lat: float, lon: float, magnitude: float, rng: random.Random) -> list[RawEvent]:
+def synth_official(
+    at: datetime, lat: float, lon: float, magnitude: float, rng: random.Random
+) -> list[RawEvent]:
     if magnitude < 6.5:
         return []
     return [
@@ -205,7 +222,9 @@ async def build(min_mag: float, gt_mag: float, seed: int = 7) -> None:
             # Corroborating reconstruction streams around each GT event
             all_events += synth_social(ev.occurred_at, ev.payload["lat"], ev.payload["lon"], rng)
             all_events += synth_news(ev.occurred_at, ev.payload["lat"], ev.payload["lon"], rng)
-            all_events += synth_official(ev.occurred_at, ev.payload["lat"], ev.payload["lon"], mag, rng)
+            all_events += synth_official(
+                ev.occurred_at, ev.payload["lat"], ev.payload["lon"], mag, rng
+            )
             all_events += synth_weather(ev.occurred_at, ev.payload["lat"], ev.payload["lon"], rng)
     # A standalone hoax post with no real event behind it (should stay unverified)
     hoax_t = start + timedelta(hours=30)
@@ -247,8 +266,10 @@ async def build(min_mag: float, gt_mag: float, seed: int = 7) -> None:
     (DATASET_DIR / "thresholds.json").write_text(
         json.dumps({"min_precision": 0.8, "min_recall": 0.6}, indent=2), encoding="utf-8"
     )
-    print(f"dataset: {len(all_events)} raw events ({len(real_events)} real USGS), "
-          f"{len(ground_truth)} ground-truth events -> {DATASET_DIR}")
+    print(
+        f"dataset: {len(all_events)} raw events ({len(real_events)} real USGS), "
+        f"{len(ground_truth)} ground-truth events -> {DATASET_DIR}"
+    )
 
 
 if __name__ == "__main__":

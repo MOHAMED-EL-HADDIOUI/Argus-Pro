@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import ClaimDrawer from "./ClaimDrawer";
 import type { ClaimDetail } from "../types";
 
@@ -40,9 +41,22 @@ vi.mock("../api", () => ({
 }));
 
 describe("ClaimDrawer", () => {
+  // The drawer links out to /claims/:id, so it needs router context.
+  function renderDrawer(props: {
+    claimId: string;
+    onClose: () => void;
+    onActed: (id: string, decision: "confirm" | "reject") => void;
+  }) {
+    return render(
+      <MemoryRouter>
+        <ClaimDrawer {...props} />
+      </MemoryRouter>,
+    );
+  }
+
   it("is a modal dialog: labelled, focus moves in, Escape closes", async () => {
     const onClose = vi.fn();
-    render(<ClaimDrawer claimId="c1" onClose={onClose} onActed={() => {}} />);
+    renderDrawer({ claimId: "c1", onClose, onActed: () => {} });
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAttribute("aria-modal", "true");
@@ -51,6 +65,10 @@ describe("ClaimDrawer", () => {
     await screen.findByRole("heading", { level: 2, name: /earthquake · evp1/i });
     expect(screen.getByText(/Verified ≥70% with ≥2 independent modalities/i)).toBeInTheDocument();
     expect(screen.getByText(/Each contradiction multiplies the score by 0\.85/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /full evidence trail/i })).toHaveAttribute(
+      "href",
+      "/claims/c1",
+    );
 
     // Focus moved into the drawer (the close button) on open…
     expect(screen.getByRole("button", { name: /close details/i })).toHaveFocus();
@@ -62,7 +80,7 @@ describe("ClaimDrawer", () => {
 
   it("collects reviewer + note and submits them with the decision", async () => {
     const onActed = vi.fn();
-    render(<ClaimDrawer claimId="c1" onClose={() => {}} onActed={onActed} />);
+    renderDrawer({ claimId: "c1", onClose: () => {}, onActed });
 
     const reviewer = await screen.findByLabelText("Reviewer name");
     const note = screen.getByLabelText("Review note");

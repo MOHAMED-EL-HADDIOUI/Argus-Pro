@@ -43,10 +43,15 @@ async def test_deterministic_id_merges_same_event(pipeline):
 async def test_adjacent_cell_and_next_bucket_still_merge(pipeline):
     """The anchoring regression: same event, different geohash cell AND time bucket."""
     t = datetime.now(UTC)
-    epicentre = make_obs("SeismicAgent-v1", "seismic", "earthquake", lat=31.06, lon=-8.42, confidence=0.9, at=t)
+    epicentre = make_obs(
+        "SeismicAgent-v1", "seismic", "earthquake", lat=31.06, lon=-8.42, confidence=0.9, at=t
+    )
     eyewitness = make_obs(
-        "SocialSignalAgent-v1", "social", "earthquake",
-        lat=31.10, lon=-8.40,  # ~5 km away: adjacent geohash5 cell
+        "SocialSignalAgent-v1",
+        "social",
+        "earthquake",
+        lat=31.10,
+        lon=-8.40,  # ~5 km away: adjacent geohash5 cell
         confidence=0.85,
         at=t + timedelta(minutes=16),  # next 15-minute bucket
     )
@@ -104,7 +109,9 @@ async def test_human_review_confirms_escalated(pipeline):
     claim = await pipeline.mesh.on_observation(
         make_obs("NewsAgent-v1", "news", "earthquake", confidence=0.6, at=t)
     )
-    resolved = await pipeline.mesh.submit_review(claim.claim_id, "operator", "confirm", "checked imagery")
+    resolved = await pipeline.mesh.submit_review(
+        claim.claim_id, "operator", "confirm", "checked imagery"
+    )
     assert resolved is not None
     assert resolved.status == ClaimStatus.VERIFIED
     assert resolved.human_review.reviewer == "operator"
@@ -155,9 +162,7 @@ async def test_expire_stale_single_modality(pipeline):
 async def test_traces_recorded(pipeline):
     t = datetime.now(UTC)
     await pipeline.mesh.on_observation(make_obs("SeismicAgent-v1", "seismic", "earthquake", at=t))
-    claim = await pipeline.mesh.on_observation(
-        make_obs("NewsAgent-v1", "news", "earthquake", at=t)
-    )
+    claim = await pipeline.mesh.on_observation(make_obs("NewsAgent-v1", "news", "earthquake", at=t))
     traces = await pipeline.repo.traces_for_claim(claim.claim_id)
     stages = {t.stage for t in traces}
     assert "perceive" in stages

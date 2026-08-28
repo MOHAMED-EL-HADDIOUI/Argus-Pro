@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from argus.api.deps import get_pipeline, require_token
 from argus.api.schemas import ClaimDetailOut, ClaimOut, ReviewRequest
+from argus.domain.models import Claim
 from argus.pipeline import Pipeline
+from argus.store.models import TraceSpanRow
 
 router = APIRouter(prefix="/claims", tags=["claims"])
 
@@ -63,6 +65,58 @@ async def claim_detail(claim_id: str, pipeline: Pipeline = Depends(get_pipeline)
         ],
     )
     return ClaimDetailOut(**detail)
+
+
+def _annotated_observations(claim: Claim, weights: dict[tuple[str, str], float]) -> list[dict]:
+    """Each supporting observation annotated with its trust weight and contribution."""
+    observations = []
+    for ref in claim.supporting_observations:
+        weight = weights[(ref.agent_id, claim.claim_type.value)]
+        obs = ref.model_dump(mode="json")
+        obs["trust_weight"] = round(weight, 4)
+        obs["contribution"] = round(weight * ref.confidence, 4)
+        observations.append(obs)
+    return observations
+
+
+def _evidence_timeline(traces: list[TraceSpanRow]) -> list[dict]:
+    return [
+        {"ts": t.ts.isoformat(), "agent_id": t.agent_id, "stage": t.stage, "detail": t.detail}
+        for t in traces
+    ]
+
+
+@router.get("/{claim_id}/evidence")
+async def claim_evidence(claim_id: str, pipeline: Pipeline = Depends(get_pipeline)) -> dict:
+    """Public proof trail: every observation annotated with its trust weight and contribution.
+
+    Read-open by design — this is the audit surface that shows *why* the mesh
+    reached a verdict: who observed what, how much each agent was trusted at
+    review time, which critic flags fired, and the full trace timeline.
+    """
+    claim = await pipeline.repo.get_claim(claim_id)
+    if claim is None:
+        raise HTTPException(404, "claim not found")
+    traces = await pipeline.repo.traces_for_claim(claim_id)
+    weights = await pipeline.trust.get_many(
+        [(r.agent_id, claim.claim_type.value) for r in claim.supporting_observations]
+    )
+    return {
+        "claim_id": claim.claim_id,
+        "claim_type": claim.claim_type.value,
+        "status": claim.status.value,
+        "verification_score": claim.verification_score,
+        "penalized_score": claim.penalized_score,
+        "effective_score": claim.effective_score(),
+        "modalities": sorted(m.value for m in claim.modalities),
+        "summary": claim.best_summary,
+        "critic_flags": [f.model_dump(mode="json") for f in claim.critic_flags],
+        "human_review": claim.human_review.model_dump(mode="json") if claim.human_review else None,
+        "alerts_sent": claim.alerts_sent,
+        "verified_at": claim.verified_at.isoformat() if claim.verified_at else None,
+        "observations": _annotated_observations(claim, weights),
+        "timeline": _evidence_timeline(traces),
+    }
 
 
 @router.post("/{claim_id}/review", dependencies=[Depends(require_token)])

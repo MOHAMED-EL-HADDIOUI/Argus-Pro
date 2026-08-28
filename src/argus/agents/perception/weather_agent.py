@@ -14,8 +14,8 @@ from argus.domain.enums import Modality
 from argus.domain.models import Location, Observation, RawEvent
 
 # Severe-weather thresholds (documented in docs/architecture.md):
-RAIN_1H_MM = 20.0   # >20 mm/h -> flash-flood range
-WIND_MS = 24.0      # >24 m/s (~Beaufort 10) -> storm
+RAIN_1H_MM = 20.0  # >20 mm/h -> flash-flood range
+WIND_MS = 24.0  # >24 m/s (~Beaufort 10) -> storm
 HUMIDITY_SATURATION = 95
 
 
@@ -76,7 +76,10 @@ class WeatherAgent(BaseAgent):
                 source_url=raw.source_url,
                 source_event_id=raw.event_id,
                 severity=severity,
-                extras={"driver": driver, "rain_1h_mm": float(p.get("rain_1h_mm") or 0.0),
-                        "wind_speed_ms": float(p.get("wind_speed_ms") or 0.0)},
+                extras={
+                    "driver": driver,
+                    "rain_1h_mm": float(p.get("rain_1h_mm") or 0.0),
+                    "wind_speed_ms": float(p.get("wind_speed_ms") or 0.0),
+                },
             )
         ]

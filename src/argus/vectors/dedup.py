@@ -24,7 +24,31 @@ logger = logging.getLogger(__name__)
 _TOKEN_RE = re.compile(r"[a-z0-9']+")
 
 _STOPWORDS = frozenset(
-    ["a", "an", "the", "and", "or", "of", "in", "on", "at", "to", "i", "you", "he", "she", "they", "we", "my", "your", "just", "so", "with", "for", "from"]
+    [
+        "a",
+        "an",
+        "the",
+        "and",
+        "or",
+        "of",
+        "in",
+        "on",
+        "at",
+        "to",
+        "i",
+        "you",
+        "he",
+        "she",
+        "they",
+        "we",
+        "my",
+        "your",
+        "just",
+        "so",
+        "with",
+        "for",
+        "from",
+    ]
 )
 
 
@@ -89,7 +113,11 @@ class LocalTfidfIndex:
         tf = Counter(tokenize(text))
         if not tf or not self._entries:
             return []
-        hits = [(did, sim) for did, sim in self._similarities(self._weights(tf)) if sim >= self.threshold]
+        hits = [
+            (did, sim)
+            for did, sim in self._similarities(self._weights(tf))
+            if sim >= self.threshold
+        ]
         return sorted(hits, key=lambda x: -x[1])
 
 

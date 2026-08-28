@@ -36,7 +36,11 @@ def claim_alert_payload(claim: Claim, reason: str) -> dict:
         "claim_id": claim.claim_id,
         "claim_type": claim.claim_type.value,
         "status": claim.status.value,
-        "location": {"lat": claim.location.lat, "lon": claim.location.lon, "geohash": claim.location.geohash},
+        "location": {
+            "lat": claim.location.lat,
+            "lon": claim.location.lon,
+            "geohash": claim.location.geohash,
+        },
         "verification_score": claim.effective_score(),
         "modalities": sorted(m.value for m in claim.modalities),
         "summary": claim.best_summary,
@@ -56,7 +60,10 @@ def claim_alert_payload(claim: Claim, reason: str) -> dict:
 
 class AlertDispatcher:
     def __init__(
-        self, settings: Settings, repo: Repository, transport: httpx.AsyncBaseTransport | None = None
+        self,
+        settings: Settings,
+        repo: Repository,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.settings = settings
         self.repo = repo
@@ -86,15 +93,22 @@ class AlertDispatcher:
 
     async def dispatch_claim(self, claim: Claim, reason: str) -> int:
         """Send to the configured global endpoints + matching registered webhooks."""
-        if claim.max_severity < self.settings.alerts.min_severity and claim.claim_type.value != "earthquake":
+        if (
+            claim.max_severity < self.settings.alerts.min_severity
+            and claim.claim_type.value != "earthquake"
+        ):
             return 0
         sent = 0
         payload = claim_alert_payload(claim, reason)
         if self.settings.alerts.webhook_url:
-            ok = await self._post_json(self.settings.alerts.webhook_url, payload, "webhook", claim.claim_id)
+            ok = await self._post_json(
+                self.settings.alerts.webhook_url, payload, "webhook", claim.claim_id
+            )
             sent += ok
         if self.settings.alerts.slack_webhook_url:
-            ok = await self._post_slack(self.settings.alerts.slack_webhook_url, payload, claim.claim_id)
+            ok = await self._post_slack(
+                self.settings.alerts.slack_webhook_url, payload, claim.claim_id
+            )
             sent += ok
         sent += await self._dispatch_registered(claim, payload)
         if sent:
@@ -109,7 +123,9 @@ class AlertDispatcher:
             return False
         return claim.max_severity >= hook.min_severity
 
-    async def _post_json(self, url: str, payload: dict, channel: str, claim_id: str, headers: dict | None = None) -> bool:
+    async def _post_json(
+        self, url: str, payload: dict, channel: str, claim_id: str, headers: dict | None = None
+    ) -> bool:
         # Serialize once and POST those exact bytes — the receiver verifies the
         # HMAC against the raw body, so signing and sending must be identical.
         body = json.dumps(payload, default=str).encode()
@@ -118,7 +134,9 @@ class AlertDispatcher:
             async with self._client() as client:
                 resp = await client.post(url, content=body, headers=send_headers)
             ok = resp.status_code < 300
-            await self.repo.log_alert(claim_id, channel, url, payload, ok, "" if ok else f"HTTP {resp.status_code}")
+            await self.repo.log_alert(
+                claim_id, channel, url, payload, ok, "" if ok else f"HTTP {resp.status_code}"
+            )
             if ok:
                 ALERTS_DISPATCHED.labels(channel=channel).inc()
             else:
@@ -143,7 +161,9 @@ class AlertDispatcher:
             async with self._client() as client:
                 resp = await client.post(url, json={"text": text})
             ok = resp.status_code < 300
-            await self.repo.log_alert(claim_id, "slack", url, {"text": text}, ok, "" if ok else f"HTTP {resp.status_code}")
+            await self.repo.log_alert(
+                claim_id, "slack", url, {"text": text}, ok, "" if ok else f"HTTP {resp.status_code}"
+            )
             if ok:
                 ALERTS_DISPATCHED.labels(channel="slack").inc()
             else:

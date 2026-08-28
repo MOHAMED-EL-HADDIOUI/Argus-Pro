@@ -1,4 +1,4 @@
-/* ARGUS ops dashboard — dark control-room theme. */
+/* ARGUS ops dashboard — dark control-room theme (default) + light variant via [data-theme="light"]. */
 
 :root {
   --bg: #0b0f14;
@@ -19,6 +19,34 @@
   --text-md: 13px;
   --text-lg: 14px;
   font-size: 14px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f1f5f9;
+  --panel: #ffffff;
+  --panel-2: #f8fafc;
+  --line: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #0ea5e9;
+  --green: #16a34a;
+  --amber: #d97706;
+  --orange: #ea580c;
+  --slate: #94a3b8;
+  --danger: #dc2626;
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+  color-scheme: light;
+}
+
+/* Smooth theme switch — respects reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root, [data-theme="light"], body, .topbar, .panel, .sidebar, .drawer, .map-wrap, .filters select, .tab, .feed-row, .timeline-bar, .btn, .icon-btn, .fit-btn, .legend, .drawer, .evidence-page, .ev-section, .ev-head {
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease,
+      border-color 0.25s ease;
+  }
 }
 
 * {
@@ -132,6 +160,32 @@ body {
 
 .agents-count {
   color: var(--muted);
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.theme-toggle:hover {
+  background: var(--panel);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
+.theme-toggle:active {
+  transform: scale(0.96);
 }
 
 /* ── layout ──────────────────────────────────────────── */
@@ -752,7 +806,7 @@ body {
 
 .agent-row {
   display: grid;
-  grid-template-columns: 1fr auto 90px 42px auto;
+  grid-template-columns: 1fr auto 100px 90px 42px auto;
   gap: 8px;
   align-items: center;
   padding: 7px 12px;
@@ -904,6 +958,214 @@ body {
   padding: 9px 28px;
 }
 
+/* ── sparkline ───────────────────────────────────────── */
+
+.sparkline {
+  flex: none;
+  color: var(--accent);
+}
+
+/* ── walkthrough banner ──────────────────────────────── */
+
+.walkthrough {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  flex-shrink: 0;
+}
+
+.walkthrough-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.walkthrough-steps strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ── evidence page (/claims/:id) ─────────────────────── */
+
+.evidence-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 20px 20px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.evidence-missing {
+  align-items: flex-start;
+}
+
+.ev-back {
+  align-self: flex-start;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.ev-back:hover {
+  text-decoration: underline;
+}
+
+.ev-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ev-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.ev-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ev-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.ev-title code {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.ev-summary {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.ev-section {
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ev-section h3 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.score-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-bar {
+  position: relative;
+  height: 8px;
+  margin-top: 10px;
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.score-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.score-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+
+.ev-mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.contrib-bar {
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.contrib-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.obs-contrib {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-alerts {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--text-sm);
+}
+
+.ev-foot {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.ev-foot code {
+  color: var(--text);
+}
+
+.ev-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: var(--text-xs);
+}
+
+.ev-link:hover {
+  text-decoration: underline;
+}
+
 /* ── responsive ──────────────────────────────────────── */
 
 @media (max-width: 1100px) {
@@ -954,6 +1216,11 @@ body {
     max-width: none;
     height: auto;
     z-index: 60;
+  }
+
+  /* Six-column trust rows get cramped below this width. */
+  .sparkline {
+    display: none;
   }
 }
 

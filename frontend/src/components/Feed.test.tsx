@@ -48,6 +48,11 @@ describe("Feed", () => {
     expect(screen.getByText(/no claims match/i)).toBeInTheDocument();
   });
 
+  it("distinguishes waiting-for-first-signal from filters hiding claims", () => {
+    render(<Feed claims={[]} selectedId={null} onSelect={() => {}} hasAnyClaims={false} />);
+    expect(screen.getByText(/waiting for the first signals/i)).toBeInTheDocument();
+  });
+
   it("renders rows with score and calls onSelect on click", () => {
     const onSelect = vi.fn();
     render(

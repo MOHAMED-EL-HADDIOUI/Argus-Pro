@@ -157,7 +157,10 @@ class Claim(BaseModel):
     def best_summary(self) -> str:
         if not self.supporting_observations:
             return ""
-        best = max(self.supporting_observations, key=lambda r: (r.specificity == "eyewitness", r.confidence))
+        best = max(
+            self.supporting_observations,
+            key=lambda r: (r.specificity == "eyewitness", r.confidence),
+        )
         return best.summary
 
     def effective_score(self) -> float:

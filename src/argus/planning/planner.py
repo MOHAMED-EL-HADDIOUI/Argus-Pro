@@ -38,8 +38,8 @@ RESPONSE_ASSETS: list[tuple[str, tuple[float, float]]] = [
 # Coarse population proxy (relative exposure weight, not people/km2).
 _POPULATION_PROXY: list[tuple[tuple[float, float, float, float], float]] = [
     # (lat_min, lat_max, lon_min, lon_max, weight)
-    (30, 34, -10, -4, 0.9),   # Morocco corridor (dense coastal/interior cities)
-    (30, 34, 18, 26, 0.7),    # Libya coastal strip
+    (30, 34, -10, -4, 0.9),  # Morocco corridor (dense coastal/interior cities)
+    (30, 34, 18, 26, 0.7),  # Libya coastal strip
     (-35, 35, -20, 40, 0.5),  # broad default
 ]
 _DEFAULT_POPULATION = 0.4
@@ -103,8 +103,11 @@ class PlannerAgent:
                     rationale = str(text["rationale"])
             items.append(
                 PlanItem(
-                    rank=rank, claim_id=claim.claim_id, claim_type=claim.claim_type,
-                    priority_score=score, rationale=rationale,
+                    rank=rank,
+                    claim_id=claim.claim_id,
+                    claim_type=claim.claim_type,
+                    priority_score=score,
+                    rationale=rationale,
                 )
             )
         return items
@@ -121,6 +124,11 @@ class PlannerAgent:
                 await repo.upsert_claim(claim)
         if items:
             await bus.publish(
-                "plans.proposed", "plan", {"generated_at": datetime.now(UTC).isoformat(), "items": [i.model_dump(mode="json") for i in items]}
+                "plans.proposed",
+                "plan",
+                {
+                    "generated_at": datetime.now(UTC).isoformat(),
+                    "items": [i.model_dump(mode="json") for i in items],
+                },
             )
         return items

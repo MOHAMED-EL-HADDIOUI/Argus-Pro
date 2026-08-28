@@ -64,13 +64,16 @@ class SatelliteAgent(BaseAgent):
                 observations.append(obs)
         return observations
 
-    def _cluster_metrics(self, cluster: list[dict]) -> tuple[float, float, int, float, float, datetime]:
+    def _cluster_metrics(
+        self, cluster: list[dict]
+    ) -> tuple[float, float, int, float, float, datetime]:
         clat = sum(float(p["lat"]) for p in cluster) / len(cluster)
         clon = sum(float(p["lon"]) for p in cluster) / len(cluster)
         fir_conf = max(float(p.get("confidence", 0.7)) for p in cluster)
         frp = max((p.get("frp") or 0.0) for p in cluster)
         acquired = max(
-            (datetime.fromisoformat(p["acquired"]) if p.get("acquired") else datetime.now(UTC)) for p in cluster
+            (datetime.fromisoformat(p["acquired"]) if p.get("acquired") else datetime.now(UTC))
+            for p in cluster
         )
         return clat, clon, len(cluster), fir_conf, frp, acquired
 

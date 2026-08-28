@@ -26,6 +26,7 @@ SECRET = "test-hmac-secret"
 def _no_dns(monkeypatch):
     """Dispatch tests use MockTransport; the SSRF egress guard is exercised
     separately in test_url_guard.py — skip live DNS checks here."""
+
     async def _allow(url):
         return url
 
@@ -160,7 +161,11 @@ async def test_registered_webhook_hmac_and_filters(settings, repo):
 
     region = make_claim().location.geohash[:1]
     await repo.add_webhook(
-        url="https://hooks.test/reg", channel="ops", regions=[region], claim_types=["flood"], min_severity=0.5
+        url="https://hooks.test/reg",
+        channel="ops",
+        regions=[region],
+        claim_types=["flood"],
+        min_severity=0.5,
     )
     d = dispatcher(settings, repo, handler)
     claim = make_claim()
@@ -182,7 +187,9 @@ async def test_webhook_region_filter_blocks_non_matching(settings, repo):
 
     region = make_claim().location.geohash[:1]
     other = "a" if region != "a" else "b"  # guaranteed non-matching prefix
-    await repo.add_webhook(url="https://hooks.test/eu", channel="eu", regions=[other], claim_types=[], min_severity=0.0)
+    await repo.add_webhook(
+        url="https://hooks.test/eu", channel="eu", regions=[other], claim_types=[], min_severity=0.0
+    )
     d = dispatcher(settings, repo, handler)
     sent = await d.dispatch_claim(make_claim(), "verified")
     assert sent == 0 and hits == 0

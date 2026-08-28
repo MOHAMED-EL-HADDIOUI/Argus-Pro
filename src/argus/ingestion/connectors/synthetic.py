@@ -57,7 +57,9 @@ class SyntheticConnector(BaseConnector):
         if self._t0 is None:
             self._t0 = now
         n = max(1, int(self.rate * self.settings.ingest.interval_seconds))
-        return [self._make_event(now - timedelta(seconds=self._rng.uniform(0, 30))) for _ in range(n)]
+        return [
+            self._make_event(now - timedelta(seconds=self._rng.uniform(0, 30))) for _ in range(n)
+        ]
 
     def make_batch(self, count: int, at: datetime | None = None) -> list[RawEvent]:
         at = at or datetime.now(UTC)
@@ -72,56 +74,86 @@ class SyntheticConnector(BaseConnector):
         if kind in (0, 1):  # seismic
             return RawEvent(
                 event_id=event_id("synthetic", f"quake,{self._counter}"),
-                source="synthetic", modality=Modality.SEISMIC, occurred_at=at,
+                source="synthetic",
+                modality=Modality.SEISMIC,
+                occurred_at=at,
                 payload={
-                    "external_id": f"syn-{self._counter}", "magnitude": round(self._rng.uniform(3.0, 6.9), 1),
-                    "depth_km": round(self._rng.uniform(5, 30), 1), "place": "Al Haouz region (synthetic)",
-                    "lat": lat, "lon": lon, "status": "reviewed" if kind == 0 else "automatic",
-                    "tsunami_flag": 0, "significance": 400,
+                    "external_id": f"syn-{self._counter}",
+                    "magnitude": round(self._rng.uniform(3.0, 6.9), 1),
+                    "depth_km": round(self._rng.uniform(5, 30), 1),
+                    "place": "Al Haouz region (synthetic)",
+                    "lat": lat,
+                    "lon": lon,
+                    "status": "reviewed" if kind == 0 else "automatic",
+                    "tsunami_flag": 0,
+                    "significance": 400,
                 },
                 source_url="synthetic://scenario",
             )
         if kind == 2:  # social
             return RawEvent(
                 event_id=event_id("synthetic", f"post,{self._counter}"),
-                source="synthetic", modality=Modality.SOCIAL, occurred_at=at,
+                source="synthetic",
+                modality=Modality.SOCIAL,
+                occurred_at=at,
                 payload={
                     "text": _SOCIAL_TEMPLATES[self._counter % len(_SOCIAL_TEMPLATES)],
-                    "hashtag": "earthquake", "author": f"user{self._counter % 7}",
-                    "lat": lat, "lon": lon, "place_name": "High Atlas",
+                    "hashtag": "earthquake",
+                    "author": f"user{self._counter % 7}",
+                    "lat": lat,
+                    "lon": lon,
+                    "place_name": "High Atlas",
                 },
                 source_url="synthetic://scenario",
             )
         if kind == 3:  # official alert
             return RawEvent(
                 event_id=event_id("synthetic", f"gdacs,{self._counter}"),
-                source="synthetic", modality=Modality.OFFICIAL, occurred_at=at,
+                source="synthetic",
+                modality=Modality.OFFICIAL,
+                occurred_at=at,
                 payload={
-                    "hazard": ClaimType.EARTHQUAKE.value, "alert_level": "orange", "severity_value": 0.8,
-                    "country": "Morocco", "title": "GDACS synthetic: earthquake Al Haouz",
-                    "lat": lat, "lon": lon,
+                    "hazard": ClaimType.EARTHQUAKE.value,
+                    "alert_level": "orange",
+                    "severity_value": 0.8,
+                    "country": "Morocco",
+                    "title": "GDACS synthetic: earthquake Al Haouz",
+                    "lat": lat,
+                    "lon": lon,
                 },
                 source_url="synthetic://scenario",
             )
         if kind == 4:  # news
             return RawEvent(
                 event_id=event_id("synthetic", f"news,{self._counter}"),
-                source="synthetic", modality=Modality.NEWS, occurred_at=at,
+                source="synthetic",
+                modality=Modality.NEWS,
+                occurred_at=at,
                 payload={
                     "title": _NEWS_TEMPLATES[self._counter % len(_NEWS_TEMPLATES)],
                     "summary": "Synthetic news item for demo/loadtest.",
-                    "outlet": "reuters.com", "link": "synthetic://article",
+                    "outlet": "reuters.com",
+                    "link": "synthetic://article",
                 },
                 source_url="synthetic://scenario",
             )
         # weather
         return RawEvent(
             event_id=event_id("synthetic", f"weather,{self._counter}"),
-            source="synthetic", modality=Modality.WEATHER, occurred_at=at,
+            source="synthetic",
+            modality=Modality.WEATHER,
+            occurred_at=at,
             payload={
-                "city": "Marrakesh", "lat": lat, "lon": lon, "condition": "Clear",
-                "description": "clear sky (synthetic)", "temp_c": 28.0, "humidity": 30,
-                "pressure": 1013, "wind_speed_ms": round(self._rng.uniform(1, 8), 1), "wind_deg": 220,
+                "city": "Marrakesh",
+                "lat": lat,
+                "lon": lon,
+                "condition": "Clear",
+                "description": "clear sky (synthetic)",
+                "temp_c": 28.0,
+                "humidity": 30,
+                "pressure": 1013,
+                "wind_speed_ms": round(self._rng.uniform(1, 8), 1),
+                "wind_deg": 220,
                 "rain_1h_mm": 0.0,
             },
             source_url="synthetic://scenario",

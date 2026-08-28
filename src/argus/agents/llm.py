@@ -56,7 +56,9 @@ class LLMClient:
         if self._client is None:
             import anthropic  # noqa: PLC0415 - optional extra, lazy by design
 
-            self._client = anthropic.AsyncAnthropic(api_key=self._settings.api_key, timeout=self._settings.timeout_s)
+            self._client = anthropic.AsyncAnthropic(
+                api_key=self._settings.api_key, timeout=self._settings.timeout_s
+            )
         return self._client
 
     async def extract(self, user_prompt: str, schema_hint: str) -> dict[str, Any] | None:
@@ -101,7 +103,9 @@ class LLMClient:
                     logger.warning("LLM transient failure (%s); retrying once", exc)
                     await asyncio.sleep(_RETRY_BACKOFF_S)
                     continue
-                logger.warning("LLM extraction failed after retry (%s); deterministic fallback", exc)
+                logger.warning(
+                    "LLM extraction failed after retry (%s); deterministic fallback", exc
+                )
                 return None
             except Exception as exc:  # noqa: BLE001 - never let enrichment kill ingestion
                 LLM_FAILURES.inc()

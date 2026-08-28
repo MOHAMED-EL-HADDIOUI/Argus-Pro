@@ -145,8 +145,10 @@ class Repository:
             if bbox:
                 lat_min, lat_max, lon_min, lon_max = bbox
                 q = q.where(
-                    ClaimRow.lat >= lat_min, ClaimRow.lat <= lat_max,
-                    ClaimRow.lon >= lon_min, ClaimRow.lon <= lon_max,
+                    ClaimRow.lat >= lat_min,
+                    ClaimRow.lat <= lat_max,
+                    ClaimRow.lon >= lon_min,
+                    ClaimRow.lon <= lon_max,
                 )
             rows = (await s.execute(q)).scalars().all()
             return [_row_to_claim(r) for r in rows]
@@ -234,7 +236,9 @@ class Repository:
         async with self._s() as s:
             return list((await s.execute(select(TrustScoreRow))).scalars().all())
 
-    async def set_trust(self, agent_id: str, claim_type: str, weight: float, outcome: float | None) -> None:
+    async def set_trust(
+        self, agent_id: str, claim_type: str, weight: float, outcome: float | None
+    ) -> None:
         async with self._s() as s:
             row = await s.get(TrustScoreRow, (agent_id, claim_type))
             if row is None:
@@ -248,12 +252,22 @@ class Repository:
 
     # -- webhooks / alerts ------------------------------------------------
     async def add_webhook(
-        self, url: str, channel: str, regions: list[str], claim_types: list[str], min_severity: float
+        self,
+        url: str,
+        channel: str,
+        regions: list[str],
+        claim_types: list[str],
+        min_severity: float,
     ) -> int:
         async with self._s() as s:
             row = WebhookRow(
-                url=url, channel=channel, regions=regions, claim_types=claim_types,
-                min_severity=min_severity, active=True, created_at=datetime.now(UTC),
+                url=url,
+                channel=channel,
+                regions=regions,
+                claim_types=claim_types,
+                min_severity=min_severity,
+                active=True,
+                created_at=datetime.now(UTC),
             )
             s.add(row)
             await s.commit()
@@ -270,8 +284,13 @@ class Repository:
         async with self._s() as s:
             s.add(
                 AlertLogRow(
-                    claim_id=claim_id, channel=channel, target=target, payload=payload,
-                    ok=ok, error=error, sent_at=datetime.now(UTC),
+                    claim_id=claim_id,
+                    channel=channel,
+                    target=target,
+                    payload=payload,
+                    ok=ok,
+                    error=error,
+                    sent_at=datetime.now(UTC),
                 )
             )
             await s.commit()
@@ -283,7 +302,10 @@ class Repository:
         async with self._s() as s:
             s.add(
                 TraceSpanRow(
-                    claim_id=claim_id, agent_id=agent_id, stage=stage, detail=detail,
+                    claim_id=claim_id,
+                    agent_id=agent_id,
+                    stage=stage,
+                    detail=detail,
                     ts=datetime.now(UTC),
                 )
             )
@@ -291,7 +313,11 @@ class Repository:
 
     async def traces_for_claim(self, claim_id: str) -> list[TraceSpanRow]:
         async with self._s() as s:
-            q = select(TraceSpanRow).where(TraceSpanRow.claim_id == claim_id).order_by(TraceSpanRow.ts)
+            q = (
+                select(TraceSpanRow)
+                .where(TraceSpanRow.claim_id == claim_id)
+                .order_by(TraceSpanRow.ts)
+            )
             return list((await s.execute(q)).scalars().all())
 
     # -- runs -------------------------------------------------------------

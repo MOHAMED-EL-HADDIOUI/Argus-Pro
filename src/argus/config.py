@@ -77,13 +77,18 @@ class IngestSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ARGUS_INGEST_", env_file=".env", extra="ignore")
 
     interval_seconds: float = 60.0
+    live_sources: str = ""  # allowlist of connector names for live mode; empty = all configured
     mastodon_hashtags: str = "earthquake,wildfire,flood"
+    mastodon_instances: str = "mastodon.social,mas.to"  # tried in order; 429 falls through
+    mastodon_rss_url: str = ""  # optional RSS bridge template ({tag}), last resort after 429s
     news_feeds: str = (
         "https://feeds.bbci.co.uk/world/rss.xml,https://www.aljazeera.com/xml/rss/all.xml"
     )
     firms_map_key: str = Field(default_factory=lambda: os.environ.get("NASA_FIRMS_MAP_KEY", ""))
     firms_area: str = "-10,30,40,50"  # west,south,east,north — Mediterranean default
-    openweather_api_key: str = Field(default_factory=lambda: os.environ.get("OPENWEATHER_API_KEY", ""))
+    openweather_api_key: str = Field(
+        default_factory=lambda: os.environ.get("OPENWEATHER_API_KEY", "")
+    )
     openweather_cities: str = "Marrakesh,Casablanca,Derna,Benghazi"
     http_timeout_s: float = 20.0
     max_retries: int = 3
@@ -93,6 +98,14 @@ class IngestSettings(BaseSettings):
     @property
     def hashtags(self) -> list[str]:
         return [h.strip() for h in self.mastodon_hashtags.split(",") if h.strip()]
+
+    @property
+    def live_sources_list(self) -> list[str]:
+        return [s.strip() for s in self.live_sources.split(",") if s.strip()]
+
+    @property
+    def mastodon_instances_list(self) -> list[str]:
+        return [i.strip() for i in self.mastodon_instances.split(",") if i.strip()]
 
     @property
     def feeds(self) -> list[str]:
@@ -123,7 +136,9 @@ class AlertSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ARGUS_ALERTS_", env_file=".env", extra="ignore")
 
     webhook_url: str = Field(default_factory=lambda: os.environ.get("ARGUS_ALERT_WEBHOOK_URL", ""))
-    slack_webhook_url: str = Field(default_factory=lambda: os.environ.get("ARGUS_SLACK_WEBHOOK_URL", ""))
+    slack_webhook_url: str = Field(
+        default_factory=lambda: os.environ.get("ARGUS_SLACK_WEBHOOK_URL", "")
+    )
     hmac_secret: str = "change-me"
     min_severity: float = 0.5  # only alert on claims at least this severe
 

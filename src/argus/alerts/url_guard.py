@@ -42,7 +42,12 @@ class UrlNotAllowed(ValueError):
 def _check_ip(ip: str) -> None:
     addr = ipaddress.ip_address(ip)
     nets = _BLOCKED_V6 if addr.version == 6 else _BLOCKED_V4
-    if any(addr in net for net in nets) or addr.is_loopback or addr.is_link_local or addr.is_reserved:
+    if (
+        any(addr in net for net in nets)
+        or addr.is_loopback
+        or addr.is_link_local
+        or addr.is_reserved
+    ):
         raise UrlNotAllowed(f"webhook host resolves to a blocked address ({ip})")
 
 

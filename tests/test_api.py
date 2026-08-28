@@ -59,6 +59,29 @@ def test_claim_404(client):
     assert client.get("/claims/deadbeefdeadbeef").status_code == 404
 
 
+def test_claim_evidence_proof_trail(client):
+    cid = client.claim_id  # type: ignore[attr-defined]
+    r = client.get(f"/claims/{cid}/evidence")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["claim_id"] == cid
+    assert body["status"] == "verified"
+    assert body["effective_score"] >= 0.70
+    assert body["modalities"] == ["news", "seismic"]
+    assert len(body["observations"]) == 2
+    for o in body["observations"]:
+        assert 0 < o["trust_weight"] <= 1
+        assert abs(o["contribution"] - o["trust_weight"] * o["confidence"]) < 1e-3
+    assert {o["agent_id"] for o in body["observations"]} == {"SeismicAgent-v1", "NewsAgent-v1"}
+    assert len(body["timeline"]) >= 3
+    stages = {t["stage"] for t in body["timeline"]}
+    assert "perceive" in stages and "verify" in stages
+
+
+def test_claim_evidence_404(client):
+    assert client.get("/claims/deadbeefdeadbeef/evidence").status_code == 404
+
+
 def test_review_requires_token_when_configured(client, settings):
     settings.api.token = "secret-token"
     cid = client.claim_id  # type: ignore[attr-defined]
@@ -129,7 +152,9 @@ def test_writes_disabled_when_unconfigured(tmp_path):
     from argus.api.main import create_app
 
     with TestClient(create_app(s)) as c:
-        r = c.post("/claims/deadbeefdeadbeef/review", json={"reviewer": "op", "decision": "confirm"})
+        r = c.post(
+            "/claims/deadbeefdeadbeef/review", json={"reviewer": "op", "decision": "confirm"}
+        )
         assert r.status_code == 503
         assert "ARGUS_API_TOKEN" in r.json()["detail"]
 

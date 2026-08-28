@@ -69,7 +69,9 @@ class ParquetLake:
         if self._fs is not None:
             import pyarrow.fs as pafs
 
-            sel = pafs.FileSelector(f"{self._root}/{topic}/year={y}/month={m}/day={d}", recursive=True)
+            sel = pafs.FileSelector(
+                f"{self._root}/{topic}/year={y}/month={m}/day={d}", recursive=True
+            )
             for f in self._fs.get_file_info(sel):
                 records.extend(pq.read_table(f.path, filesystem=self._fs).to_pylist())
             return records

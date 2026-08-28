@@ -32,7 +32,19 @@ ALL_CONNECTORS: list[type[BaseConnector]] = [
 
 def build_connectors(settings: Settings, bus: EventBus, lake: ParquetLake) -> list[BaseConnector]:
     enabled: list[BaseConnector] = []
+    allowed = set(settings.ingest.live_sources_list)
+    if allowed:
+        known = {cls.source for cls in ALL_CONNECTORS}
+        unknown = sorted(allowed - known)
+        if unknown:
+            logger.warning(
+                "unknown live source(s) ignored: %s (known: %s)",
+                ", ".join(unknown),
+                ", ".join(sorted(known)),
+            )
     for cls in ALL_CONNECTORS:
+        if allowed and cls.source not in allowed:
+            continue
         if not cls.is_configured(settings.ingest):
             logger.warning("connector %s skipped (missing API key)", cls.source)
             continue

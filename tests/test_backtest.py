@@ -21,36 +21,95 @@ def _mini_dataset(tmp_path: Path) -> Path:
 
     def ev(eid, source, modality, at, payload):
         return {
-            "event_id": eid, "source": source, "modality": modality,
-            "occurred_at": at.isoformat(), "ingested_at": at.isoformat(),
-            "payload": payload, "source_url": "test://fixture",
+            "event_id": eid,
+            "source": source,
+            "modality": modality,
+            "occurred_at": at.isoformat(),
+            "ingested_at": at.isoformat(),
+            "payload": payload,
+            "source_url": "test://fixture",
         }
 
     events = [
-        ev("q1", "usgs", "seismic", t0,
-           {"external_id": "q1", "magnitude": 6.5, "depth_km": 12, "place": "Al Haouz",
-            "lat": 31.06, "lon": -8.42, "status": "reviewed", "tsunami_flag": 0}),
-        ev("s1", "synthetic", "social", t0 + timedelta(seconds=120),
-           {"text": "I felt violent shaking in Imlil, everyone ran outside", "lat": 31.10,
-            "lon": -8.40, "author": "a"}),
-        ev("n1", "synthetic", "news", t0 + timedelta(seconds=600),
-           {"title": "Major earthquake strikes Al Haouz province near Marrakesh",
-            "outlet": "reuters.com", "summary": "", "link": ""}),
+        ev(
+            "q1",
+            "usgs",
+            "seismic",
+            t0,
+            {
+                "external_id": "q1",
+                "magnitude": 6.5,
+                "depth_km": 12,
+                "place": "Al Haouz",
+                "lat": 31.06,
+                "lon": -8.42,
+                "status": "reviewed",
+                "tsunami_flag": 0,
+            },
+        ),
+        ev(
+            "s1",
+            "synthetic",
+            "social",
+            t0 + timedelta(seconds=120),
+            {
+                "text": "I felt violent shaking in Imlil, everyone ran outside",
+                "lat": 31.10,
+                "lon": -8.40,
+                "author": "a",
+            },
+        ),
+        ev(
+            "n1",
+            "synthetic",
+            "news",
+            t0 + timedelta(seconds=600),
+            {
+                "title": "Major earthquake strikes Al Haouz province near Marrakesh",
+                "outlet": "reuters.com",
+                "summary": "",
+                "link": "",
+            },
+        ),
         # noise: unrelated social chatter -> must NOT become a verified claim
-        ev("x1", "synthetic", "social", t0 + timedelta(seconds=300),
-           {"text": "Great mint tea at the new café in the medina", "lat": 31.63,
-            "lon": -7.99, "author": "b"}),
+        ev(
+            "x1",
+            "synthetic",
+            "social",
+            t0 + timedelta(seconds=300),
+            {
+                "text": "Great mint tea at the new café in the medina",
+                "lat": 31.63,
+                "lon": -7.99,
+                "author": "b",
+            },
+        ),
     ]
     with open(ds / "raw_events.jsonl", "w", encoding="utf-8") as f:
         for e in events:
             f.write(json.dumps(e) + "\n")
-    (ds / "ground_truth.json").write_text(json.dumps({
-        "events": [{
-            "event_id": "q1", "claim_type": "earthquake", "lat": 31.06, "lon": -8.42,
-            "time": t0.isoformat(), "magnitude": 6.5, "name": "Al Haouz", "source": "usgs",
-        }]
-    }), encoding="utf-8")
-    (ds / "thresholds.json").write_text(json.dumps({"min_precision": 0.9, "min_recall": 0.9}), encoding="utf-8")
+    (ds / "ground_truth.json").write_text(
+        json.dumps(
+            {
+                "events": [
+                    {
+                        "event_id": "q1",
+                        "claim_type": "earthquake",
+                        "lat": 31.06,
+                        "lon": -8.42,
+                        "time": t0.isoformat(),
+                        "magnitude": 6.5,
+                        "name": "Al Haouz",
+                        "source": "usgs",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    (ds / "thresholds.json").write_text(
+        json.dumps({"min_precision": 0.9, "min_recall": 0.9}), encoding="utf-8"
+    )
     return ds
 
 

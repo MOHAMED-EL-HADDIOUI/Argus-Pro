@@ -117,7 +117,9 @@ async def run_loadtest(
     report = LoadTestReport(rate_eps=rate, duration_s=duration)
     import platform
 
-    report.meta["platform"] = f"{platform.system()} {platform.release()}, py{platform.python_version()}"
+    report.meta["platform"] = (
+        f"{platform.system()} {platform.release()}, py{platform.python_version()}"
+    )
     pipeline = Pipeline(settings)
     await pipeline.setup()
     synth = SyntheticConnector(settings, pipeline.bus, pipeline.lake, rate=rate)
@@ -125,8 +127,13 @@ async def run_loadtest(
     try:
         start = time.monotonic()
         await _pump_batches(
-            pipeline, synth, report, latencies,
-            rate=rate, duration=duration, batch_size=batch_size,
+            pipeline,
+            synth,
+            report,
+            latencies,
+            rate=rate,
+            duration=duration,
+            batch_size=batch_size,
         )
         await _finalize_report(pipeline, report, latencies, time.monotonic() - start)
     finally:
@@ -149,6 +156,8 @@ async def asyncio_sleep_until(deadline: float) -> None:
 
 def save_report(report: LoadTestReport, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "loadtest_report.json").write_text(json.dumps(asdict(report), indent=2), encoding="utf-8")
+    (out_dir / "loadtest_report.json").write_text(
+        json.dumps(asdict(report), indent=2), encoding="utf-8"
+    )
     (out_dir / "loadtest_report.md").write_text(report.markdown(), encoding="utf-8")
     return out_dir / "loadtest_report.md"

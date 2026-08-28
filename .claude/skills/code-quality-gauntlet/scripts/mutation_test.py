@@ -97,8 +97,14 @@ def find_sites(tree):
 
 
 def run_tests(test_cmd):
-    result = subprocess.run(test_cmd, shell=True, capture_output=True, text=True, timeout=120)
-    return result.returncode == 0
+    try:
+        result = subprocess.run(test_cmd, shell=True, capture_output=True, text=True, timeout=120)
+        return result.returncode == 0
+    except subprocess.TimeoutExpired:
+        # Mutant made the suite hang (or suite is too slow) — treat as killed
+        # rather than crashing the whole run. The mutated file is restored by
+        # the caller's finally block.
+        return False
 
 
 def mutate_file(path, test_cmd, verbose):
@@ -139,6 +145,23 @@ def main():
     src = Path(args.path)
     files = [src] if src.is_file() else sorted(src.rglob("*.py"))
     files = [f for f in files if "test" not in f.name]  # don't mutate the tests themselves
+
+    # Pre-flight baseline: if the suite already fails without mutation,
+    # every mutant would look "killed" — the silent soundness hole. Refuse.
+    print(f"Running baseline tests: {args.test_cmd} ...")
+    try:
+        baseline_ok = run_tests(args.test_cmd)
+    except Exception as e:  # defensive — run_tests already handles TimeoutExpired
+        print(f"Baseline run failed to execute: {e}", file=sys.stderr)
+        sys.exit(2)
+    if not baseline_ok:
+        print(
+            "Baseline tests FAILED (or timed out) — refusing to mutate.\n"
+            "Fix the test suite so the baseline passes, then re-run mutation testing.\n"
+            "This prevents every mutant falsely looking 'killed'.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
 
     all_survivors = []
     for f in files:

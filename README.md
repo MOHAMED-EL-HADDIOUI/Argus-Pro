@@ -128,8 +128,11 @@ cd frontend && npm install && npm run dev                # http://localhost:5173
 |----------|-----|
 | 📚 API docs (OpenAPI) | http://localhost:8000/docs |
 | 🗺️ Live map + review queue | http://localhost:5173 |
+| 🧾 Claim evidence trail | http://localhost:5173/claims/{claim_id} |
 | 📡 WebSocket feed | `ws://localhost:8000/stream` |
 | 📈 Metrics | http://localhost:8000/metrics |
+
+The dashboard ships with a first-run walkthrough banner, a live-stream indicator (WebSocket → degraded REST polling → stale), and per-agent trust sparklines on the Agents tab.
 
 <details>
 <summary><strong>🐳 Full stack (one command)</strong></summary>
@@ -142,6 +145,24 @@ docker compose up -d   # Redpanda · Postgres/TimescaleDB · Qdrant · MinIO
 Selection is env-driven — `ARGUS_BUS_BACKEND`, `ARGUS_STORE_URL`, `ARGUS_VECTOR_BACKEND`, `ARGUS_LAKE_URL`. Defaults work offline; compose just swaps them.
 
 </details>
+
+---
+
+### 🎬 Live Demo
+
+Three scripted end-to-end scenarios, zero keys, zero network — each prints a verdict and exits non-zero on failure:
+
+```bash
+argus scenario-all        # → docs/demo/output.md
+```
+
+| Scenario | Result | Why it matters |
+|----------|:------:|----------------|
+| `earthquake` | ✅ 2 verified | multi-modality corroboration (seismic + social + news + official) verifies the cluster; the seismic-only hold correctly stays pending |
+| `hoax_flood` | ✅ 1 escalated | rumours auto-verify, then an official **denial** merges in → critic flags `negation_evidence`, score 0.96 → 0.58 → **escalated to a human**, never silently verified |
+| `lone_signal` | ✅ all pending | a single eyewitness post is held — lonely claims never verify regardless of confidence |
+
+Full recorded trace in [`docs/demo.md`](docs/demo.md); per-claim proof via `GET /claims/{id}/evidence` — the same trail renders in the dashboard at `/claims/{claim_id}`.
 
 ---
 
@@ -191,6 +212,8 @@ Dataset: `al_haouz_2023` — 12 raw events (3 from the real USGS FDSN archive fo
 argus serve                        API + pipeline (memory bus / SQLite)
 argus run                          pipeline only, no API
 argus demo                         one synthetic scenario through the mesh
+argus scenario <name>              scripted scenario (earthquake | hoax_flood | lone_signal)
+argus scenario-all                 all scenarios → verdict report docs/demo/output.md
 argus backtest --dataset al_haouz_2023
 argus loadtest --rate 500 --duration 30
 argus fetch-dataset --out eval/datasets/al_haouz_2023
@@ -208,7 +231,7 @@ argus init-db                      create DB schema (or: alembic upgrade head)
 | `argus_architecture.png` | Pipeline diagram |
 | `frontend/` | React + deck.gl/maplibre ops dashboard |
 | `eval/` | Dataset builder, replay scoring, CI gate |
-| `docs/` | Architecture, evaluation methodology, [ADRs](docs/adrs/) |
+| `docs/` | Architecture, evaluation methodology, [ingestion status](docs/ingestion-status.md), [ADRs](docs/adrs/) |
 | `prometheus/`, `grafana/` | Observability provisioning |
 
 ---
@@ -217,7 +240,7 @@ argus init-db                      create DB schema (or: alembic upgrade head)
 
 Offline tests, deterministic scoring, honest docs — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- Tests must pass offline: `pytest tests -q` (179 tests, no services, fixtures under `tests/fixtures/`)
+- Tests must pass offline: `pytest tests -q` (224 tests, no services, fixtures under `tests/fixtures/`)
 - `ruff check src tests eval scripts` clean, Python 3.12, `from __future__ import annotations`
 - `make ci` must be green (ruff + coverage + CRAP ≤ 8 + deps + strict backtest) — plain `pytest` is not enough
 - LLM keys optional everywhere; Claude never sets scores or statuses ([ADR-0004](docs/adrs/0004-llm-optional-enrichment.md))

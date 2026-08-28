@@ -86,11 +86,15 @@ def _log_posture_warnings(settings: Settings) -> None:
     """Fail-loud posture checks — visible at startup, not discovered in an incident."""
     if not settings.api.token:
         if settings.api.allow_open_writes:
-            logger.warning("writes are OPEN (ARGUS_ALLOW_OPEN_WRITES=1) — never expose this deployment")
+            logger.warning(
+                "writes are OPEN (ARGUS_ALLOW_OPEN_WRITES=1) — never expose this deployment"
+            )
         else:
             logger.info("write endpoints disabled (set ARGUS_API_TOKEN to enable)")
     if not settings.alerts.hmac_configured:
-        logger.warning("ARGUS_ALERTS_HMAC_SECRET left at default 'change-me' — webhook signatures are forgeable")
+        logger.warning(
+            "ARGUS_ALERTS_HMAC_SECRET left at default 'change-me' — webhook signatures are forgeable"
+        )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

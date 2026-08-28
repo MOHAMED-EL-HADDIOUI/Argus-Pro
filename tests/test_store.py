@@ -51,7 +51,15 @@ def full_claim(claim_id: str = "c" * 16, claim_type: str = "flood") -> Claim:
         alerts_sent=["1@1694220600"],
         human_review=HumanReview(reviewer="ana", decision="confirm", note="ok", reviewed_at=T0),
         critic_flags=[CriticFlag(type="low_specificity", detail="vague", penalty=0.9)],
-        plan=[PlanItem(rank=1, claim_id=claim_id, claim_type=ClaimType.FLOOD, priority_score=0.9, rationale="top")],
+        plan=[
+            PlanItem(
+                rank=1,
+                claim_id=claim_id,
+                claim_type=ClaimType.FLOOD,
+                priority_score=0.9,
+                rationale="top",
+            )
+        ],
     )
     c.merge_observation(ref("seismic", "o-1"))
     c.merge_observation(ref("news", "o-2", sev=0.6))
@@ -131,17 +139,27 @@ async def test_list_claims_bbox_and_since(repo):
 async def test_claims_nearby_matches_radius_and_statuses(repo):
     a, b = await seed_two(repo)
     hits = await repo.claims_nearby(
-        "flood", a.location, radius_km=50, window=timedelta(hours=1),
-        statuses=["verified", "pending"], exclude=a.claim_id,
+        "flood",
+        a.location,
+        radius_km=50,
+        window=timedelta(hours=1),
+        statuses=["verified", "pending"],
+        exclude=a.claim_id,
     )
     assert hits == []  # only neighbour is an earthquake in another country
     quake = await repo.claims_nearby(
-        None, Location(lat=48.9, lon=2.4), radius_km=50, window=timedelta(hours=1),
+        None,
+        Location(lat=48.9, lon=2.4),
+        radius_km=50,
+        window=timedelta(hours=1),
         statuses=["pending"],
     )
     assert [c.claim_id for c in quake] == [b.claim_id]
     far = await repo.claims_nearby(
-        None, Location(lat=40.0, lon=2.0), radius_km=50, window=timedelta(hours=1),
+        None,
+        Location(lat=40.0, lon=2.0),
+        radius_km=50,
+        window=timedelta(hours=1),
         statuses=["pending"],
     )
     assert far == []  # ~950 km south of both claims
@@ -165,7 +183,9 @@ async def test_trust_default_set_and_updates(repo):
 
 
 async def test_webhook_registration_roundtrip(repo):
-    wid = await repo.add_webhook(url="https://h/x", channel="ops", regions=["ev"], claim_types=["flood"], min_severity=0.5)
+    wid = await repo.add_webhook(
+        url="https://h/x", channel="ops", regions=["ev"], claim_types=["flood"], min_severity=0.5
+    )
     assert isinstance(wid, int)
     hooks = await repo.active_webhooks()
     assert len(hooks) == 1 and hooks[0].url == "https://h/x" and hooks[0].active is True
@@ -185,5 +205,7 @@ async def test_run_lifecycle(repo):
     assert isinstance(run_id, int)
     await repo.finish_run(run_id, {"events": 42})
     async with repo._s() as s:
-        row = (await s.execute(select(PipelineRunRow).where(PipelineRunRow.id == run_id))).scalar_one()
+        row = (
+            await s.execute(select(PipelineRunRow).where(PipelineRunRow.id == run_id))
+        ).scalar_one()
     assert row.meta == {"events": 42} and row.finished_at is not None

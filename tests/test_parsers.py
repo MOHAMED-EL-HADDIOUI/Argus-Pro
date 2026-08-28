@@ -158,14 +158,14 @@ def test_firms_parses_hotspot_pass():
 def test_firms_skips_bad_rows_and_empty():
     bad = "latitude,longitude\nnotnum,5\n"
     assert parse_firms(bad, "firms") == []
-    header_only = "latitude,longitude,bright_ti4,frp,confidence,daynight,satellite,acq_date,acq_time\n"
+    header_only = (
+        "latitude,longitude,bright_ti4,frp,confidence,daynight,satellite,acq_date,acq_time\n"
+    )
     assert parse_firms(header_only, "firms") == []
 
 
 def test_firms_bad_acq_time_falls_back_now():
-    csv_bad_time = (
-        "latitude,longitude,confidence,acq_date,acq_time\n31.1,-8.3,n,2023-09-12,9999\n"
-    )
+    csv_bad_time = "latitude,longitude,confidence,acq_date,acq_time\n31.1,-8.3,n,2023-09-12,9999\n"
     events = parse_firms(csv_bad_time, "firms")
     assert len(events) == 1  # row kept, timestamp fell back to now
 

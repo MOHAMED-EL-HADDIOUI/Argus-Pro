@@ -40,7 +40,11 @@ class BaseAgent(ABC):
 
     async def run(self, stop: asyncio.Event) -> None:
         await run_consumer(
-            self.bus, [self.input_topic], f"{self.settings.bus.consumer_group}-agents", self._handle, stop=stop
+            self.bus,
+            [self.input_topic],
+            f"{self.settings.bus.consumer_group}-agents",
+            self._handle,
+            stop=stop,
         )
 
     async def _handle(self, topic: str, value: dict) -> None:
@@ -51,7 +55,11 @@ class BaseAgent(ABC):
         observations = await self.ingest(raw)
         for obs in observations:
             obs.raw_evidence_ref = obs.raw_evidence_ref or f"lake://{self.input_topic}"
-            await self.bus.publish(TOPICS.perception, obs.location.geohash, obs.model_dump(mode="json"))
+            await self.bus.publish(
+                TOPICS.perception, obs.location.geohash, obs.model_dump(mode="json")
+            )
         if observations:
-            OBSERVATIONS_EMITTED.labels(agent=self.agent_id, modality=self.modality).inc(len(observations))
+            OBSERVATIONS_EMITTED.labels(agent=self.agent_id, modality=self.modality).inc(
+                len(observations)
+            )
             self.log.debug("emitted %d observations from %s", len(observations), raw.event_id)

@@ -37,13 +37,17 @@ async def main() -> None:
 
     print(f"\nreplay: {result.events_total} events -> {result.observations} observations")
     for c in sorted(claims, key=lambda c: c.first_seen):
-        print(f"\nclaim {c.claim_id} [{c.status.value}] type={c.claim_type.value} "
-              f"score={c.verification_score:.3f} penalized={c.penalized_score} "
-              f"geohash={c.location.geohash} flags={list(c.critic_flags)}")
+        print(
+            f"\nclaim {c.claim_id} [{c.status.value}] type={c.claim_type.value} "
+            f"score={c.verification_score:.3f} penalized={c.penalized_score} "
+            f"geohash={c.location.geohash} flags={list(c.critic_flags)}"
+        )
         print(f"  first_seen={c.first_seen.isoformat()}")
         for o in obs_rows:
             if o.claim_id == c.claim_id:
-                print(f"    - {o.agent_id:<22} {o.modality:<9} conf={o.confidence:.2f} {o.summary[:70]!r}")
+                print(
+                    f"    - {o.agent_id:<22} {o.modality:<9} conf={o.confidence:.2f} {o.summary[:70]!r}"
+                )
 
 
 asyncio.run(main())

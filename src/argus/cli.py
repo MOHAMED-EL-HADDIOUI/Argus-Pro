@@ -1,11 +1,13 @@
 """ARGUS command-line interface.
 
-  argus serve        start the API (dashboard backend)
-  argus run          full live pipeline (connectors + agents + mesh + API)
-  argus demo         offline synthetic scenario end-to-end, prints claims
-  argus backtest     replay a dataset and score against ground truth
-  argus loadtest     measured synthetic throughput benchmark
-  argus fetch-dataset  build the Al Haouz 2023 dataset from the real USGS archive
+argus serve        start the API (dashboard backend)
+argus run          full live pipeline (connectors + agents + mesh + API)
+argus demo         offline synthetic scenario end-to-end, prints claims
+argus scenario     run one scripted scenario (earthquake | hoax_flood | lone_signal)
+argus scenario-all run all scripted scenarios, writes docs/demo/output.md
+argus backtest     replay a dataset and score against ground truth
+argus loadtest     measured synthetic throughput benchmark
+argus fetch-dataset  build the Al Haouz 2023 dataset from the real USGS archive
 """
 
 from __future__ import annotations
@@ -86,7 +88,9 @@ def demo(events: int = 24) -> None:
         claims = await pipeline.repo.list_claims(limit=100)
         verified = [c for c in claims if c.status.value == "verified"]
         escalated = [c for c in claims if c.status.value == "escalated"]
-        typer.echo(f"\nprocessed {events} synthetic events -> {obs} observations -> {len(claims)} claims")
+        typer.echo(
+            f"\nprocessed {events} synthetic events -> {obs} observations -> {len(claims)} claims"
+        )
         typer.echo(f"  verified:  {len(verified)}")
         typer.echo(f"  escalated: {len(escalated)}")
         typer.echo(f"  pending:   {sum(1 for c in claims if c.status.value == 'pending')}")
@@ -100,6 +104,54 @@ def demo(events: int = 24) -> None:
         await pipeline.close()
 
     asyncio.run(_main())
+
+
+@app.command()
+def scenario(
+    name: str = typer.Argument("earthquake", help="earthquake | hoax_flood | lone_signal"),
+    seed: int | None = None,
+    json_out: bool = False,
+) -> None:
+    """Run one scripted end-to-end scenario in an isolated store; exit 1 on fail verdict."""
+    settings = _settings()
+    _setup_logging(settings)
+
+    async def _main() -> int:
+        from eval.scenario_runner import SCENARIOS, run_scenario
+
+        if name not in SCENARIOS:
+            choices = ", ".join(sorted(SCENARIOS))
+            typer.echo(f"unknown scenario '{name}' — choose from: {choices}", err=True)
+            return 2
+        result = await run_scenario(name, seed=seed, settings=settings)
+        if json_out:
+            typer.echo(json.dumps(result.to_dict(), indent=2))
+        else:
+            typer.echo(result.render())
+        return 0 if result.verdict == "pass" else 1
+
+    raise typer.Exit(asyncio.run(_main()))
+
+
+@app.command(name="scenario-all")
+def scenario_all(out: Path = Path("docs/demo/output.md")) -> None:
+    """Run every scripted scenario and write the verdict report (default docs/demo/output.md)."""
+    settings = _settings()
+    _setup_logging(settings)
+
+    async def _main() -> int:
+        from eval.scenario_runner import SCENARIOS, render_markdown, run_scenario
+
+        results = [await run_scenario(name, settings=settings) for name in sorted(SCENARIOS)]
+        for r in results:
+            typer.echo(r.render())
+        md = render_markdown(results) + "\n" + "\n".join(r.render() for r in results)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")  # noqa: ASYNC240 - one-shot report write
+        typer.echo(f"\nwrote verdict report to {out}")
+        return 0 if all(r.verdict == "pass" for r in results) else 1
+
+    raise typer.Exit(asyncio.run(_main()))
 
 
 @app.command()

@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import httpx
+import pytest
+
+from argus.ingestion.connectors import build_connectors
 from argus.ingestion.connectors.firms import parse_csv as parse_firms
 from argus.ingestion.connectors.gdacs import parse_feed as parse_gdacs
+from argus.ingestion.connectors.mastodon import MastodonConnector
 from argus.ingestion.connectors.mastodon import parse_statuses as parse_mastodon
+from argus.ingestion.connectors.news_rss import NewsRssConnector
 from argus.ingestion.connectors.news_rss import parse_feed as parse_news
 from argus.ingestion.connectors.openweather import parse_current
 from argus.ingestion.connectors.usgs import parse_geojson as parse_usgs
@@ -69,12 +75,14 @@ NEWS_XML = """<?xml version="1.0"?>
 """
 
 OWM_JSON = {
-    "id": 2542997, "coord": {"lat": 31.63, "lon": -7.99},
+    "id": 2542997,
+    "coord": {"lat": 31.63, "lon": -7.99},
     "weather": [{"main": "Rain", "description": "heavy intensity rain"}],
     "main": {"temp": 18.0, "humidity": 90, "pressure": 1010},
     "wind": {"speed": 9.0, "deg": 240},
     "rain": {"1h": 26.0},
-    "dt": 1694211060, "name": "Marrakesh",
+    "dt": 1694211060,
+    "name": "Marrakesh",
 }
 
 
@@ -113,6 +121,7 @@ def test_mastodon_parse_strips_html():
     assert "<p>" not in ev.payload["text"]
     assert "earthquake" in ev.payload["text"]
     assert ev.payload["lat"] == 31.63
+    assert ev.payload["author"] == "x@mastodon.social"  # account.acct extraction
 
 
 def test_news_parse():
@@ -140,3 +149,113 @@ def test_circuit_breaker_opens_after_failures():
     assert cb.state == 1  # OPEN
     cb.record_success()
     assert cb.state == 0
+
+
+# ── live fetch behaviour (httpx.MockTransport, zero network) ──────────────
+
+MASTODON_RSS = """<?xml version="1.0"?>
+<rss version="2.0"><channel><title>mastodon #earthquake</title>
+<item>
+  <title>@someone</title>
+  <link>https://mastodon.social/@someone/222</link>
+  <guid>rss-222</guid>
+  <pubDate>Fri, 08 Sep 2023 22:20:00 GMT</pubDate>
+  <description>&lt;p&gt;Tremors felt in &lt;b&gt;Marrakesh&lt;/b&gt; right now&lt;/p&gt;</description>
+</item>
+</channel></rss>
+"""
+
+
+async def test_mastodon_falls_back_to_second_instance_on_429(settings, bus, lake):
+    settings.ingest.mastodon_hashtags = "earthquake"
+    settings.ingest.mastodon_instances = "mastodon.social,mas.to"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "mastodon.social":
+            return httpx.Response(429)
+        return httpx.Response(200, json=MASTODON_STATUSES)
+
+    conn = MastodonConnector(settings, bus, lake)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        events = await conn.fetch(client)
+    assert len(events) == 1
+    assert events[0].payload["hashtag"] == "earthquake"
+    assert events[0].payload["lat"] == 31.63  # API path keeps geo metadata
+
+
+async def test_mastodon_falls_back_to_rss_bridge_after_429s(settings, bus, lake):
+    settings.ingest.mastodon_hashtags = "earthquake"
+    settings.ingest.mastodon_instances = "mastodon.social"
+    settings.ingest.mastodon_rss_url = "https://bridge.example/rss?tag={tag}"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "bridge.example":
+            assert request.url.params["tag"] == "earthquake"
+            return httpx.Response(200, text=MASTODON_RSS)
+        return httpx.Response(429)
+
+    conn = MastodonConnector(settings, bus, lake)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        events = await conn.fetch(client)
+    assert len(events) == 1
+    assert events[0].payload["lat"] is None  # bridge entries carry no geo
+    assert "Marrakesh" in events[0].payload["text"]
+    # event id falls back through guid → link → text; guid wins here
+    from argus.domain.ids import event_id
+
+    assert events[0].event_id == event_id("mastodon", "rss-222")
+
+
+async def test_mastodon_hard_error_does_not_fall_through(settings, bus, lake):
+    settings.ingest.mastodon_hashtags = "earthquake"
+    settings.ingest.mastodon_instances = "mastodon.social,mas.to"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500)
+
+    conn = MastodonConnector(settings, bus, lake)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await conn.fetch(client) == []
+
+
+async def test_news_rss_partial_failure_keeps_good_feeds(settings, bus, lake):
+    settings.ingest.news_feeds = "https://bad.example/rss.xml,https://good.example/rss.xml"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "bad.example":
+            return httpx.Response(500)
+        return httpx.Response(200, text=NEWS_XML)
+
+    conn = NewsRssConnector(settings, bus, lake)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        events = await conn.fetch(client)
+    assert len(events) == 1
+    assert events[0].payload["outlet"] == "good.example"
+
+
+async def test_news_rss_total_failure_raises(settings, bus, lake):
+    settings.ingest.news_feeds = "https://bad.example/rss.xml"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500)
+
+    conn = NewsRssConnector(settings, bus, lake)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPError):
+            await conn.fetch(client)
+
+
+def test_build_connectors_respects_live_sources_allowlist(settings, bus, lake):
+    settings.ingest.firms_map_key = ""
+    settings.ingest.openweather_api_key = ""
+    settings.ingest.live_sources = "usgs,mastodon"
+    sources = {c.source for c in build_connectors(settings, bus, lake)}
+    assert sources == {"usgs", "mastodon"}
+
+
+def test_build_connectors_unknown_source_ignored(settings, bus, lake):
+    settings.ingest.firms_map_key = ""
+    settings.ingest.openweather_api_key = ""
+    settings.ingest.live_sources = "usgs,bogus"
+    sources = {c.source for c in build_connectors(settings, bus, lake)}
+    assert sources == {"usgs"}

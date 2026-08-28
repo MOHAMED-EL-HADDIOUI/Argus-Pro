@@ -115,7 +115,9 @@ class NewsAgent(BaseAgent):
 
 def _deterministic_extract(title: str) -> tuple[str, str] | None:
     low = title.lower()
-    claim_type = next((ct for ct, pats in _LEXICON.items() if any(re.search(p, low) for p in pats)), None)
+    claim_type = next(
+        (ct for ct, pats in _LEXICON.items() if any(re.search(p, low) for p in pats)), None
+    )
     if claim_type is None:
         return None
     place = next((name for name in _GAZETTEER if name in low), "")

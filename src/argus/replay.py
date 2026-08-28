@@ -90,7 +90,9 @@ async def run_replay(
             if shift_to_now:
                 ev.occurred_at = ev.occurred_at + shift
             if speed > 0:
-                await asyncio.sleep(max(0.0, (ev.occurred_at.timestamp() - datetime.now(UTC).timestamp())))
+                await asyncio.sleep(
+                    max(0.0, (ev.occurred_at.timestamp() - datetime.now(UTC).timestamp()))
+                )
             result.observations += await pipeline._process_counted(ev)
         result.wall_seconds = datetime.now(UTC).timestamp() - wall_start
 

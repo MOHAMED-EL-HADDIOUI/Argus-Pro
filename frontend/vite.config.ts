@@ -18,7 +18,7 @@ export default defineConfig({
         manualChunks: {
           deckgl: ["@deck.gl/core", "@deck.gl/layers", "@deck.gl/mapbox"],
           maplibre: ["maplibre-gl"],
-          react: ["react", "react-dom"],
+          react: ["react", "react-dom", "react-router-dom"],
         },
       },
     },

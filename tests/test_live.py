@@ -23,9 +23,12 @@ async def _drain(pipeline: Pipeline, seconds: float):
     """Run the live task topology for a bounded time, then shut down."""
     loop = asyncio.get_running_loop()
     tasks = [
-        loop.create_task(c.run(pipeline.stop), name=f"connector-{c.source}") for c in pipeline.connectors
+        loop.create_task(c.run(pipeline.stop), name=f"connector-{c.source}")
+        for c in pipeline.connectors
     ]
-    tasks += [loop.create_task(a.run(pipeline.stop), name=f"agent-{a.agent_id}") for a in pipeline.agents]
+    tasks += [
+        loop.create_task(a.run(pipeline.stop), name=f"agent-{a.agent_id}") for a in pipeline.agents
+    ]
     tasks.append(loop.create_task(pipeline._run_mesh(), name="mesh"))
     deadline = loop.time() + seconds
     try:
@@ -87,4 +90,6 @@ async def test_verified_transition_publishes_once(pipeline):
 
     mine = [m for m in seen if m.value.get("claim_id") == claim.claim_id]
     transitions = [m for m in mine if m.value.get("transition")]
-    assert len(transitions) == 1, f"expected exactly one VERIFIED transition, got {len(transitions)}"
+    assert len(transitions) == 1, (
+        f"expected exactly one VERIFIED transition, got {len(transitions)}"
+    )

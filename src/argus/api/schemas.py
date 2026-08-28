@@ -67,6 +67,10 @@ class ReviewRequest(BaseModel):
 class WebhookSubscribe(BaseModel):
     url: str = Field(max_length=2000)
     channel: str = "webhook"  # webhook | slack
-    regions: list[Annotated[str, StringConstraints(max_length=12)]] = Field(default_factory=list, max_length=20)
-    claim_types: list[Annotated[str, StringConstraints(max_length=40)]] = Field(default_factory=list, max_length=20)
+    regions: list[Annotated[str, StringConstraints(max_length=12)]] = Field(
+        default_factory=list, max_length=20
+    )
+    claim_types: list[Annotated[str, StringConstraints(max_length=40)]] = Field(
+        default_factory=list, max_length=20
+    )
     min_severity: float = Field(default=0.5, ge=0.0, le=1.0, allow_inf_nan=False)

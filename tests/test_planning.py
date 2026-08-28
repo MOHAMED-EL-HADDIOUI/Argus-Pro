@@ -12,15 +12,22 @@ from argus.planning.simulation import SimulationAgent, simulate_fire, simulate_f
 def _claim(lat=31.06, lon=-8.42, severity=0.8, claim_type="earthquake") -> Claim:
     t = datetime.now(UTC)
     c = Claim(
-        claim_id="c-plan", claim_type=claim_type,  # type: ignore[arg-type]
-        location=Location(lat=lat, lon=lon), first_seen=t,
+        claim_id="c-plan",
+        claim_type=claim_type,  # type: ignore[arg-type]
+        location=Location(lat=lat, lon=lon),
+        first_seen=t,
     )
     from argus.domain.models import ObservationRef
 
     c.supporting_observations = [
         ObservationRef(
-            observation_id="o1", agent_id="SeismicAgent-v1", modality="seismic",
-            confidence=0.9, timestamp=t, severity=severity, specificity="secondhand",
+            observation_id="o1",
+            agent_id="SeismicAgent-v1",
+            modality="seismic",
+            confidence=0.9,
+            timestamp=t,
+            severity=severity,
+            specificity="secondhand",
         )
     ]
     c.modalities = {"seismic"}
@@ -28,8 +35,8 @@ def _claim(lat=31.06, lon=-8.42, severity=0.8, claim_type="earthquake") -> Claim
 
 
 def test_priority_score_deterministic_and_ordered():
-    near = _claim(31.2, -8.0)   # close to Marrakesh base
-    far = _claim(32.9, 22.6)    # far from everything
+    near = _claim(31.2, -8.0)  # close to Marrakesh base
+    far = _claim(32.9, 22.6)  # far from everything
     assert priority_score(near) > priority_score(far)
 
 

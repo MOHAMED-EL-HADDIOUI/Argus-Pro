@@ -18,6 +18,7 @@ import Timeline from "./components/Timeline";
 import ClaimDrawer from "./components/ClaimDrawer";
 import AgentsTab from "./components/AgentsTab";
 import ErrorBoundary from "./components/ErrorBoundary";
+import Walkthrough from "./components/Walkthrough";
 
 const STATUSES: Array<"all" | ClaimStatus> = ["all", "verified", "pending", "escalated", "rejected"];
 const TYPES: Array<"all" | ClaimType> = ["all", "earthquake", "flood", "fire", "storm", "other"];
@@ -34,6 +35,17 @@ const CONN_GLYPH: Record<ConnState, string> = {
   stale: "◌",
   offline: "○",
 };
+
+type Theme = "dark" | "light";
+
+function getInitialTheme(): Theme {
+  try {
+    const saved = localStorage.getItem("argus-theme") as Theme | null;
+    if (saved === "dark" || saved === "light") return saved;
+    if (window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
+  } catch {}
+  return "dark";
+}
 
 function mergeSnapshot(prev: Map<string, Claim>, incoming: Claim[]): Map<string, Claim> {
   void prev;
@@ -56,10 +68,23 @@ export default function App() {
   const [lastSuccess, setLastSuccess] = useState<number | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [trust, setTrust] = useState<TrustScore[]>([]);
+  // Session-long weight history per `${agent_id}:${claim_type}` for sparklines.
+  const [trustHistory, setTrustHistory] = useState<Record<string, number[]>>({});
   const [tab, setTab] = useState<Tab>("feed");
   const [statusFilter, setStatusFilter] = useState<"all" | ClaimStatus>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | ClaimType>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("argus-theme", theme);
+    } catch {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#f1f5f9" : "#0F172A");
+  }, [theme]);
+
   // Re-render every 30 s so relative timestamps ("3m ago") keep ticking.
   const [, bumpTick] = useState(0);
 
@@ -88,6 +113,14 @@ export default function App() {
         if (!alive) return;
         setHealth(h);
         setTrust(t.trust_scores);
+        setTrustHistory((prev) => {
+          const next = { ...prev };
+          for (const s of t.trust_scores) {
+            const key = `${s.agent_id}:${s.claim_type}`;
+            next[key] = [...(next[key] ?? []), s.weight].slice(-48);
+          }
+          return next;
+        });
       } catch {
         if (alive) setHealth(null);
       }
@@ -155,6 +188,15 @@ export default function App() {
               {health.connectors} feeds
             </span>
           )}
+          <button
+            type="button"
+            className="theme-toggle"
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} theme (current: ${theme})`}
+            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+          >
+            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+          </button>
         </div>
       </header>
 
@@ -164,10 +206,12 @@ export default function App() {
         </div>
       )}
 
+      <Walkthrough />
+
       <main className="main">
         <ErrorBoundary>
           <section className="map-wrap">
-            <MapView claims={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+            <MapView claims={filtered} selectedId={selectedId} onSelect={setSelectedId} theme={theme} />
           </section>
 
           <aside className="sidebar">
@@ -214,12 +258,22 @@ export default function App() {
 
             <div className="tab-body">
               {tab === "feed" && (
-                <Feed claims={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+                <Feed
+                  claims={filtered}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  hasAnyClaims={all.length > 0}
+                />
               )}
               {tab === "queue" && (
-                <Feed claims={queue} selectedId={selectedId} onSelect={setSelectedId} />
+                <Feed
+                  claims={queue}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  hasAnyClaims={all.length > 0}
+                />
               )}
-              {tab === "agents" && <AgentsTab trust={trust} />}
+              {tab === "agents" && <AgentsTab trust={trust} history={trustHistory} />}
             </div>
 
             <Timeline claims={all} />

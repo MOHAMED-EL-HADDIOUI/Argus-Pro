@@ -33,7 +33,9 @@ class UsgsConnector(BaseConnector):
         return parse_geojson(resp.json(), "usgs")
 
 
-def _seismic_payload(props: dict, lat: float, lon: float, depth_km: float | None, external_key: str) -> dict:
+def _seismic_payload(
+    props: dict, lat: float, lon: float, depth_km: float | None, external_key: str
+) -> dict:
     return {
         "external_id": external_key,
         "magnitude": props.get("mag"),

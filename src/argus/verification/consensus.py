@@ -27,8 +27,7 @@ def noisy_or(weighted_confidences: list[tuple[float, float]]) -> float:
     if not weighted_confidences:
         return 0.0
     survival = prod(
-        1.0 - max(0.0, min(1.0, w)) * max(0.0, min(1.0, c))
-        for w, c in weighted_confidences
+        1.0 - max(0.0, min(1.0, w)) * max(0.0, min(1.0, c)) for w, c in weighted_confidences
     )
     return round(1.0 - survival, 4)
 
